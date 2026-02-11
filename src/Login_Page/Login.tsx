@@ -324,16 +324,12 @@ const Login = () => {
   }}
   onClick={() => {
     setShowPinModal(false);
-    navigate("/reset-pin", {
-      state: { email: selectedStaff?.id },
-    });
+    navigate("/forgot-pin");
   }}
 >
-  Reset PIN?
+  Forgot PIN?
 </p>
-
-
-            {pinError && <p className="error-text">{pinError}</p>}
+        {pinError && <p className="error-text">{pinError}</p>}
 
             <div className="pin-btn-row">
               <button

@@ -31,6 +31,9 @@ import ReportsPage from "../Reports/ReportsDashboard";
 import ReportView from "../Reports/ReportView";
 import CreateLoan from "../CustomerPage/CreateLoan";
 import ResetPin from "../Login_Page/ResetPin";
+import ForgotPin from "../Login_Page/ForgotPin";
+
+
 
 export default function AppRoutes() {
   return (
@@ -41,6 +44,9 @@ export default function AppRoutes() {
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/reset-pin" element={<ResetPin />} />
+      <Route path="/forgot-pin" element={<ForgotPin />} />
+      <Route path="/reset-pin/:token" element={<ResetPin />} />
+
 
       {/* APP (WITH HEADER + SIDEBAR) */}
       <Route element={<MainLayout />}>
