@@ -40,10 +40,10 @@ export type Customer = {
   pocContact?: string;
   alternatePhone?: string;
 
-  // System metadata (optional for local/demo data)
+  // Audit fields
+  createdAt?: string;
+  updatedAt?: string;
   createdBy?: string;
-  createdAt?: string; // ISO timestamp
-  updatedAt?: string; // ISO timestamp
 };
 
 export type UserRole = "Admin" | "Staff";
@@ -52,9 +52,10 @@ type Product = {
   id: string;
   name: string;
   revenue: number;
-  price: number;
-  gst: string;
-  hsn: string;
+  price?: number;
+  gst?: string;
+  hsn?: string;
+  stockQty?: number;
 };
 
 type DashboardContextValue = {
@@ -76,7 +77,7 @@ type DashboardContextValue = {
   addRecovery: (loanId: string, amount: number) => void;
   updateProductRevenue: (id: string, revenue: number) => void;
   addInvoice: (customerId: string, invoice: Omit<Invoice, "id">) => void;
-  addLoan: (customerId: string, loan: Omit<Loan, "id">) => void;
+  addLoan: (customerId: string, loan: Omit<Loan, "id">) => string;
 };
 
 const DashboardContext = createContext<DashboardContextValue | undefined>(
@@ -145,11 +146,12 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         price: parseFloat(p.price) || 0,
         gst: p.gst || "0",
         hsn: p.hsn || "",
+        stockQty: typeof p.stockQty === 'number' ? p.stockQty : undefined
       }))
       : [
-        { id: "P001", name: "Product name", revenue: 470000, price: 0, gst: "0", hsn: "" },
-        { id: "P002", name: "Product name", revenue: 310000, price: 0, gst: "0", hsn: "" },
-        { id: "P003", name: "Product name", revenue: 140000, price: 0, gst: "0", hsn: "" },
+        { id: "P001", name: "Product 1", revenue: 470000, price: 500, gst: "18", hsn: "1234" },
+        { id: "P002", name: "Product 2", revenue: 310000, price: 1000, gst: "12", hsn: "5678" },
+        { id: "P003", name: "Product 3", revenue: 140000, price: 1500, gst: "5", hsn: "9012" },
       ];
   });
 
@@ -165,6 +167,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           price: parseFloat(p.price) || 0,
           gst: p.gst || "0",
           hsn: p.hsn || "",
+          stockQty: typeof p.stockQty === 'number' ? p.stockQty : undefined
         }));
         setProducts(parsedProducts);
       }
@@ -197,10 +200,12 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   const [deletedCustomers, setDeletedCustomers] = useState<Customer[]>([]);
 
   const generateCustomerId = () => {
-    const lastId = customers.length > 0
-      ? parseInt(customers[customers.length - 1].customerId.replace("CUST", ""))
-      : 0;
-    return `CUST${String(lastId + 1).padStart(3, "0")}`;
+    if (customers.length === 0) return "CUST001";
+    const maxId = customers.reduce((max, customer) => {
+      const idPart = parseInt(customer.customerId.replace("CUST", ""), 10);
+      return isNaN(idPart) ? max : Math.max(max, idPart);
+    }, 0);
+    return `CUST${String(maxId + 1).padStart(3, "0")}`;
   };
 
   const addCustomer = (customer: Omit<Customer, "id" | "customerId">) => {
@@ -218,9 +223,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       purchaseHistory: customer.purchaseHistory || [],
       creditRewards: customer.creditRewards || 0,
       loans: customer.loans || [],
-      createdBy: customer.createdBy || userProfile?.name || "System",
-      createdAt: customer.createdAt || new Date().toISOString(),
-      updatedAt: customer.updatedAt || new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      createdBy: userProfile?.name || "Admin",
     };
 
     setCustomers((prev) => [newCustomer, ...prev]);
@@ -229,11 +234,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
   const updateCustomer = (id: string, updates: Partial<Customer>) => {
     setCustomers((prev) =>
-      prev.map((c) =>
-        c.id === id
-          ? { ...c, ...updates, updatedAt: new Date().toISOString() }
-          : c
-      )
+      prev.map((c) => (c.id === id ? { ...c, ...updates, updatedAt: new Date().toISOString() } : c))
     );
   };
 
@@ -315,8 +316,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     console.log('addLoan called with customerId:', customerId);
     console.log('Loan to add:', loanWithId);
 
-    // Add loan amount to total recovered
-    setTotalRecovered((prev) => prev + loan.amount);
+    // Add loan amount to total recovered - REMOVED as per requirements
+    // setTotalRecovered((prev) => prev + loan.amount);
 
     // Add loan to customer
     setCustomers((prev) => {
@@ -333,6 +334,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     });
 
     console.log('addLoan completed');
+    return loanWithId.id;
   };
 
   const value = useMemo(

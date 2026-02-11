@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FiSearch } from "react-icons/fi";
 import "../App.css";
 import "./ProductManagementPage.css";
@@ -70,23 +70,6 @@ interface Category {
   name: string;
   code: string;
 }
-
-type HistoryTableProps = {
-  title: string;
-  headers: string[];
-  rows: ReactNode[][];
-  onBack: () => void;
-  search: string;
-  setSearch: (next: string) => void;
-};
-
-type ProductFormProps = {
-  mode: Extract<Mode, "add" | "edit" | "view">;
-  data: Product | null;
-  onCancel: () => void;
-  onSave: (data: Product) => void;
-  categories: Category[];
-};
 
 function dedupeProducts(products: Product[]) {
   return Array.from(
@@ -523,7 +506,7 @@ const handleRestore = (id: string) => {
 
 /* ================= HISTORY TABLE ================= */
 
-function HistoryTable({ title, headers, rows, onBack, search, setSearch }: HistoryTableProps) {
+function HistoryTable({ title, headers, rows, onBack, search, setSearch }: any) {
   return (
     <div className="pm-card">
       <h3>{title}</h3>
@@ -564,7 +547,7 @@ function HistoryTable({ title, headers, rows, onBack, search, setSearch }: Histo
 /* ================= FORM ================= */
 
 
-function ProductForm({ mode, data, onCancel, onSave, categories }: ProductFormProps) {
+function ProductForm({ mode, data, onCancel, onSave, categories }: any) {
   const [form, setForm] = useState<Product>(
     data ?? {
       id: "",
@@ -591,6 +574,8 @@ function ProductForm({ mode, data, onCancel, onSave, categories }: ProductFormPr
   );
 
   const readOnly = mode === "view";
+  const [showError, setShowError] = useState(false);
+
 
   useEffect(() => {
     setForm(prev => ({
@@ -801,6 +786,21 @@ function ProductForm({ mode, data, onCancel, onSave, categories }: ProductFormPr
           </div>
         )}
 
+         {showError && (
+  <div className="pm-popup-overlay">
+    <div className="pm-popup">
+      <h3>⚠️ Missing Required Fields</h3>
+      <p>Please fill all * marked fields correctly before saving.</p>
+      <button
+        className="primary"
+        onClick={() => setShowError(false)}
+      >
+        OK
+      </button>
+    </div>
+  </div>
+)}
+
                 <div className="pm-footer">
           <button className="secondary" onClick={onCancel}>
             Back
@@ -808,12 +808,18 @@ function ProductForm({ mode, data, onCancel, onSave, categories }: ProductFormPr
 
           {mode !== "view" && (
             <button
-              className="primary"
-              disabled={!isValid}
-              onClick={() => onSave(form)}
-            >
-              Save
-            </button>
+  className="primary"
+  onClick={() => {
+    if (!isValid) {
+      setShowError(true);
+      return;
+    }
+    onSave(form);
+  }}
+>
+  Save
+</button>
+
           )}
         </div>
       </div>

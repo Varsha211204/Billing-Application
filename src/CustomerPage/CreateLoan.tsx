@@ -10,6 +10,7 @@ interface Tranche {
     amount: string;
     paymentMethod: string;
     disbursementDate: string;
+    dueDate: string;
     transactionId: string;
     dateLocked?: boolean;
 }
@@ -34,8 +35,9 @@ export default function CreateLoan() {
             id: '1',
             number: 1,
             amount: '',
-            paymentMethod: '',
-            disbursementDate: new Date().toISOString().split('T')[0],
+            paymentMethod: 'Cash', // Changed from '' to 'Cash' as per instruction's implied change
+            disbursementDate: new Date().toISOString().split("T")[0],
+            dueDate: '', // Added dueDate to initial state
             transactionId: '',
             dateLocked: false
         }
@@ -48,20 +50,35 @@ export default function CreateLoan() {
             amount: '',
             paymentMethod: '',
             disbursementDate: new Date().toISOString().split('T')[0],
+            dueDate: '', // Added dueDate to new tranche
             transactionId: '',
             dateLocked: false
         };
         setTranches([...tranches, newTranche]);
     };
 
-    const updateTranche = (id: string, field: keyof Tranche, value: string) => {
-        setTranches(tranches.map(t => {
+    const handleTrancheChange = (id: string, field: keyof Tranche, value: any) => {
+        setTranches(prev => prev.map(t => {
             if (t.id === id) {
-                const updates: Partial<Tranche> = { [field]: value };
                 if (field === 'disbursementDate') {
-                    updates.dateLocked = true;
+                    const newDisbursementDate = value;
+                    const disbursement = new Date(newDisbursementDate);
+                    const maxDue = new Date(disbursement);
+                    maxDue.setDate(disbursement.getDate() + 15);
+
+                    let newDueDate = t.dueDate;
+                    if (!t.dueDate || new Date(t.dueDate) > maxDue) { // If dueDate is empty or beyond 15 days, update it
+                        newDueDate = maxDue.toISOString().split("T")[0];
+                    }
+
+                    return {
+                        ...t,
+                        disbursementDate: newDisbursementDate,
+                        dueDate: newDueDate,
+                        dateLocked: true
+                    };
                 }
-                return { ...t, ...updates };
+                return { ...t, [field]: value };
             }
             return t;
         }));
@@ -158,8 +175,8 @@ export default function CreateLoan() {
 
                         <div className="form-group">
                             <label><span>Phone Number <span className="required">*</span></span></label>
-                            <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--border)', borderRadius: '10px', overflow: 'hidden', background: 'white' }}>
-                                <span style={{ padding: '10px 12px', background: '#f3f4f6', borderRight: '1px solid var(--border)', color: '#6b7280', fontSize: '14px', fontWeight: 500 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                <span style={{ padding: '10px 12px', background: '#f3f4f6', border: '1px solid var(--border)', borderRadius: '10px', color: '#6b7280', fontSize: '14px', fontWeight: 500 }}>
                                     +91
                                 </span>
                                 <input
@@ -176,7 +193,7 @@ export default function CreateLoan() {
                                     }}
                                     placeholder="Enter phone number"
                                     disabled={!!customerData}
-                                    style={{ border: 'none', boxShadow: 'none', borderRadius: 0, flex: 1 }}
+                                    style={{ flex: 1, padding: '10px', border: '1px solid var(--border)', borderRadius: '10px', outline: 'none' }}
                                 />
                             </div>
                             {phoneNumber && phoneNumber.length !== 10 && (
@@ -186,8 +203,8 @@ export default function CreateLoan() {
 
                         <div className="form-group">
                             <label>Alternate Phone</label>
-                            <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--border)', borderRadius: '10px', overflow: 'hidden', background: 'white' }}>
-                                <span style={{ padding: '10px 12px', background: '#f3f4f6', borderRight: '1px solid var(--border)', color: '#6b7280', fontSize: '14px', fontWeight: 500 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                <span style={{ padding: '10px 12px', background: '#f3f4f6', border: '1px solid var(--border)', borderRadius: '10px', color: '#6b7280', fontSize: '14px', fontWeight: 500 }}>
                                     +91
                                 </span>
                                 <input
@@ -204,7 +221,7 @@ export default function CreateLoan() {
                                     }}
                                     placeholder="Enter alternate phone"
                                     disabled={!!customerData}
-                                    style={{ border: 'none', boxShadow: 'none', borderRadius: 0, flex: 1 }}
+                                    style={{ flex: 1, padding: '10px', border: '1px solid var(--border)', borderRadius: '10px', outline: 'none' }}
                                 />
                             </div>
                             {alternatePhone && alternatePhone.length !== 10 && (
@@ -275,7 +292,7 @@ export default function CreateLoan() {
                                         <input
                                             type="number"
                                             value={tranche.amount}
-                                            onChange={(e) => updateTranche(tranche.id, 'amount', e.target.value)}
+                                            onChange={(e) => handleTrancheChange(tranche.id, 'amount', e.target.value)}
                                             placeholder="0.00"
                                             min="0"
                                             step="0.01"
@@ -286,7 +303,7 @@ export default function CreateLoan() {
                                         <label>Payment Method</label>
                                         <select
                                             value={tranche.paymentMethod}
-                                            onChange={(e) => updateTranche(tranche.id, 'paymentMethod', e.target.value)}
+                                            onChange={(e) => handleTrancheChange(tranche.id, 'paymentMethod', e.target.value)}
                                         >
                                             <option value="">Select Method</option>
                                             <option value="Cash">Cash</option>
@@ -302,20 +319,24 @@ export default function CreateLoan() {
                                         <input
                                             type="date"
                                             value={tranche.disbursementDate}
+                                            min={new Date().toISOString().split('T')[0]}
                                             disabled={tranche.dateLocked}
-                                            onChange={(e) => updateTranche(tranche.id, 'disbursementDate', e.target.value)}
+                                            onChange={(e) => handleTrancheChange(tranche.id, 'disbursementDate', e.target.value)}
                                         />
                                     </div>
 
-                                    <div className="form-group">
-                                        <label>Transaction ID / Ref #</label>
-                                        <input
-                                            type="text"
-                                            value={tranche.transactionId}
-                                            onChange={(e) => updateTranche(tranche.id, 'transactionId', e.target.value)}
-                                            placeholder="Enter Transaction ID"
-                                        />
-                                    </div>
+
+                                    {tranche.paymentMethod !== 'Cash' && (
+                                        <div className="form-group">
+                                            <label>Transaction ID / Ref #</label>
+                                            <input
+                                                type="text"
+                                                value={tranche.transactionId}
+                                                onChange={(e) => handleTrancheChange(tranche.id, 'transactionId', e.target.value)}
+                                                placeholder="Enter Transaction ID"
+                                            />
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         ))}

@@ -4,14 +4,10 @@ import styles from "./InvoiceList.module.css";
 import { FiPlus, FiSearch } from "react-icons/fi";
 import { getInvoices, type Invoice } from "../PaymentReceipts/invoiceStorage";
 
-type InvoiceWithReturnFlag = Invoice & { isReturned?: boolean };
-
 const InvoiceList = () => {
   const navigate = useNavigate();
 
-  const [invoices, setInvoices] = useState<InvoiceWithReturnFlag[]>(() =>
-    getInvoices()
-  );
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [customerFilter, setCustomerFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [fromDate, setFromDate] = useState("");
@@ -19,12 +15,16 @@ const InvoiceList = () => {
   const [invoiceSearch, setInvoiceSearch] = useState("");
 
   useEffect(() => {
+    // Load initial invoices
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setInvoices(getInvoices());
+
     // Listen for storage updates
     const handleStorageChange = () => {
       setInvoices(getInvoices());
     };
-    window.addEventListener("storage", handleStorageChange);
-    return () => window.removeEventListener("storage", handleStorageChange);
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
   }, []);
 
   const filteredInvoices = invoices.filter((inv) => {
@@ -32,8 +32,7 @@ const InvoiceList = () => {
       customerFilter === "All" || inv.customerName === customerFilter;
 
     const statusMatch =
-      statusFilter === "All" ||
-      inv.status.toLowerCase() === statusFilter.toLowerCase();
+      statusFilter === "All" || inv.status.toLowerCase() === statusFilter.toLowerCase();
 
     const fromMatch = fromDate ? inv.date >= fromDate : true;
     const toMatch = toDate ? inv.date <= toDate : true;
@@ -145,12 +144,10 @@ const InvoiceList = () => {
                         ? styles.statusPaid
                         : inv.status === "pending"
                           ? styles.statusPending
-                          : styles.statusPartial
+                          : styles.statusCancelled
                     }
                   >
-                    {inv.status === "partially_paid"
-                      ? "PARTIALLY PAID"
-                      : inv.status.toUpperCase()}
+                    {inv.status.toUpperCase()}
                   </span>
                 </td>
                 <td>₹ {inv.totalAmount}</td>
@@ -170,11 +167,7 @@ const InvoiceList = () => {
                   </button>
                   <button
                     disabled={inv.status !== "paid" || inv.isReturned}
-                    style={
-                      inv.status !== "paid" || inv.isReturned
-                        ? { opacity: 0.5, cursor: "not-allowed" }
-                        : {}
-                    }
+                    style={(inv.status !== "paid" || inv.isReturned) ? { opacity: 0.5, cursor: 'not-allowed' } : {}}
                     onClick={() =>
                       navigate(`/invoices/${inv.id}/return`)
                     }

@@ -25,9 +25,10 @@ const CreateInvoice = () => {
 
     customer: "",
     customerId: "",
+    customerEmail: "",
     createdBy: "Admin",
 
-    issueDate: new Date().toISOString().split("T")[0],
+    issueDate: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split("T")[0],
     dueDate: "",
 
     registrationNumber: "",
@@ -89,6 +90,20 @@ const CreateInvoice = () => {
     setHeader(prev => ({ ...prev, invoiceNumber: generateInvoiceNumber() }));
   }, []);
 
+  const [productDropdownOpen, setProductDropdownOpen] = useState<number | null>(null);
+  const [productSearches, setProductSearches] = useState<{ [key: number]: string }>({});
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (productDropdownOpen !== null && !(event.target as Element).closest('[data-product-dropdown]')) {
+        setProductDropdownOpen(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [productDropdownOpen]);
+
   /* ================= HANDLERS ================= */
 
   const update = (key: string, value: string) => {
@@ -105,28 +120,51 @@ const CreateInvoice = () => {
     value: number | string
   ) => {
     const updated = [...items];
+
+    if (field === "quantity") {
+      const quantity = Number(value);
+      const productName = updated[index].description;
+      const product = products.find(p => p.name === productName);
+
+      if (product && typeof product.stockQty === 'number') {
+        if (quantity > product.stockQty) {
+          alert(`Quantity cannot exceed available stock (${product.stockQty})`);
+          updated[index][field] = product.stockQty as never;
+          setItems(updated);
+          return;
+        }
+      }
+    }
+
     updated[index][field] = value as never;
     setItems(updated);
   };
 
-  const handleProductSelect = (index: number, productName: string) => {
-    // Basic lookup
-    const product = products.find(p => p.name === productName);
-    if (product) {
-      const updated = [...items];
-      updated[index] = {
-        ...updated[index],
-        description: product.name,
-        unitPrice: product.price,
-        tax: parseFloat(product.gst) || 0,
-        hsnCode: product.hsn,
-        // Keep existing quantity/discount or default them
-      };
-      setItems(updated);
-    } else {
-      // Just update name if no match
-      handleItemChange(index, "description", productName);
+  const handleProductSelect = (index: number, product: any) => {
+    const updated = [...items];
+    let quantity = updated[index].quantity;
+
+    if (typeof product.stockQty === 'number' && quantity > product.stockQty) {
+      alert(`Quantity adjusted to available stock (${product.stockQty})`);
+      quantity = product.stockQty;
     }
+
+    updated[index] = {
+      ...updated[index],
+      description: product.name,
+      unitPrice: product.price || 0,
+      tax: parseFloat(product.gst || "0") || 0,
+      hsnCode: product.hsn || "",
+      quantity: quantity
+    };
+    setItems(updated);
+    setProductDropdownOpen(null);
+  };
+
+  const getFilteredProducts = (index: number) => {
+    const search = (productSearches[index] || "").toLowerCase();
+    if (!search) return products;
+    return products.filter(p => p.name.toLowerCase().includes(search));
   };
 
   const addItem = () => {
@@ -187,7 +225,7 @@ const CreateInvoice = () => {
       update("discountAmount", totalDiscountCalc.toFixed(2));
       // Total Amount will be calculated by the next effect based on these values
     }
-  }, [items, subtotalCalc, totalTaxCalc, totalDiscountCalc, grandTotalCalc]);
+  }, [items]);
 
   // Auto-calculate Total Amount when Subtotal/Tax/Discount changes (Manual or Auto)
   useEffect(() => {
@@ -292,6 +330,25 @@ const CreateInvoice = () => {
         };
       })
     };
+    // ================= REDUCE PRODUCT STOCK =================
+    const storedProducts = JSON.parse(localStorage.getItem("products") || "[]");
+
+    const updatedProducts = storedProducts.map((product: any) => {
+      const soldItem = items.find(i => i.description === product.name);
+
+      if (soldItem) {
+        return {
+          ...product,
+          stockQty: Math.max(0, product.stockQty - soldItem.quantity),
+          updatedAt: new Date().toISOString(),
+          updatedBy: currentUser,
+        };
+      }
+
+      return product;
+    });
+
+    localStorage.setItem("products", JSON.stringify(updatedProducts));
 
     saveInvoice(newInvoice);
 
@@ -371,7 +428,8 @@ const CreateInvoice = () => {
                           setHeader(prev => ({
                             ...prev,
                             customer: c.name,
-                            customerId: c.customerId
+                            customerId: c.customerId,
+                            customerEmail: c.email || ""
                           }));
                           setIsDropdownOpen(false);
                           setCustomerSearch("");
@@ -391,6 +449,15 @@ const CreateInvoice = () => {
             </div>
 
             <div>
+              <label>Customer Email</label>
+              <input
+                type="email"
+                value={header.customerEmail || "Auto-filled from customer"}
+                disabled
+              />
+            </div>
+
+            <div>
               <label>Created By</label>
               <select
                 value={header.createdBy}
@@ -406,9 +473,17 @@ const CreateInvoice = () => {
               <label>Issue Date *</label>
               <input
                 type="date"
+                min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split("T")[0]}
                 value={header.issueDate}
                 onChange={e => {
                   const newIssueDate = e.target.value;
+                  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split("T")[0];
+
+                  if (newIssueDate && newIssueDate < today) {
+                    alert("Issue Date cannot be in the past.");
+                    return;
+                  }
+
                   setHeader(prev => {
                     const issue = new Date(newIssueDate);
                     const due = new Date(prev.dueDate);
@@ -486,11 +561,7 @@ const CreateInvoice = () => {
               </div>
             </div>
 
-            <div></div> {/* spacer */}
-
             {/* ROW 5 (Totals) */}
-
-            {/* ROW 6 (Totals) */}
             <div>
               <label>Subtotal *</label>
               <input
@@ -660,20 +731,94 @@ const CreateInvoice = () => {
             <tbody>
               {items.map((item, i) => (
                 <tr key={i}>
-                  <td>
-                    <input
-                      list={`product-list-${i}`}
-                      value={item.description}
-                      onChange={e => handleProductSelect(i, e.target.value)}
-                      placeholder="Search Product"
-                    />
-                    <datalist id={`product-list-${i}`}>
-                      {products.map(p => (
-                        <option key={p.id} value={p.name} />
-                      ))}
-                    </datalist>
+                  <td style={{ position: 'relative' }} data-product-dropdown>
+                    <div
+                      className={styles.dropdownTrigger}
+                      onClick={() => setProductDropdownOpen(productDropdownOpen === i ? null : i)}
+                      style={{
+                        border: '1px solid #ddd',
+                        padding: '8px',
+                        borderRadius: '4px',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        cursor: 'pointer',
+                        background: '#fff',
+                        minHeight: '38px'
+                      }}
+                    >
+                      <span>{item.description || "Select Product"}</span>
+                      <FiChevronDown />
+                    </div>
+
+                    {productDropdownOpen === i && (
+                      <div
+                        className={styles.dropdownContent}
+                        style={{
+                          position: 'absolute',
+                          top: '100%',
+                          left: 0,
+                          right: 0,
+                          background: '#fff',
+                          boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+                          borderRadius: '4px',
+                          zIndex: 50,
+                          marginTop: '4px',
+                          border: '1px solid #ddd'
+                        }}
+                      >
+                        <div style={{ padding: '8px', borderBottom: '1px solid #eee' }}>
+                          <input
+                            placeholder="Search product..."
+                            value={productSearches[i] || ""}
+                            onChange={e => setProductSearches(prev => ({ ...prev, [i]: e.target.value }))}
+                            autoFocus
+                            onClick={e => e.stopPropagation()}
+                            style={{ width: '100%', padding: '6px' }}
+                          />
+                        </div>
+                        <div style={{ maxHeight: '200px', overflowY: 'auto' }}>
+                          {getFilteredProducts(i).map(p => (
+                            <div
+                              key={p.id}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleProductSelect(i, p);
+                              }}
+                              style={{
+                                padding: '8px',
+                                cursor: 'pointer',
+                                borderBottom: '1px solid #f9f9f9'
+                              }}
+                              onMouseEnter={(e) => e.currentTarget.style.background = '#f3f4f6'}
+                              onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+                            >
+                              <div style={{ fontWeight: 500 }}>{p.name}</div>
+                              <div style={{ fontSize: '12px', color: '#666' }}>
+                                ₹{p.price || 0} | GST: {p.gst || 0}%
+                              </div>
+                            </div>
+                          ))}
+                          {getFilteredProducts(i).length === 0 && (
+                            <div style={{ padding: '8px', textAlign: 'center', color: '#666' }}>
+                              No products found
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </td>
-                  <td><input type="number" min={1} value={item.quantity} onChange={e => handleItemChange(i, "quantity", +e.target.value)} /></td>
+                  <td>
+                    <input type="number" min={1} value={item.quantity} onChange={e => handleItemChange(i, "quantity", +e.target.value)} />
+                    {(() => {
+                      const product = products.find(p => p.name === item.description);
+                      return product && typeof product.stockQty === 'number' ? (
+                        <div style={{ fontSize: '11px', color: item.quantity > product.stockQty ? 'red' : '#666', marginTop: '4px' }}>
+                          Max: {product.stockQty}
+                        </div>
+                      ) : null;
+                    })()}
+                  </td>
                   <td><input type="number" min={0} value={item.unitPrice} onChange={e => handleItemChange(i, "unitPrice", +e.target.value)} /></td>
                   <td><input type="number" min={0} max={100} value={item.discount} onChange={e => handleItemChange(i, "discount", +e.target.value)} /></td>
                   <td><input type="number" min={0} max={100} value={item.tax} onChange={e => handleItemChange(i, "tax", +e.target.value)} /></td>

@@ -222,3 +222,19 @@ export const saveInvoice = (invoice: Invoice): void => {
     invoices.unshift(invoice);
     saveInvoices(invoices);
 };
+
+export const markInvoiceAsReturned = (invoiceId: string): boolean => {
+    const invoices = getInvoices();
+    const index = invoices.findIndex(inv => inv.id === invoiceId);
+
+    if (index !== -1) {
+        invoices[index] = {
+            ...invoices[index],
+            status: 'paid', // Mark as returned/settled
+            updated_at: new Date().toISOString()
+        };
+        saveInvoices(invoices);
+        return true;
+    }
+    return false;
+};
