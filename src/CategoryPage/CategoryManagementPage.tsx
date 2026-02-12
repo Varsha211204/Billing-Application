@@ -84,6 +84,8 @@ export default function CategoryManagementPage() {
   const [mode, setMode] = useState<Mode>("list");
   const [selected, setSelected] = useState<CategoryWithDates | null>(null);
   const [search, setSearch] = useState("");
+  const [duplicateError, setDuplicateError] = useState(false);
+
 
   /* ====== ✅ ADDED: persist categories for Product page ====== */
   useEffect(() => {
@@ -91,37 +93,52 @@ export default function CategoryManagementPage() {
   }, [categories]);
   /* ========================================================== */
 
-  const handleSave = (data: CategoryWithDates) => {
-    const today = new Date().toISOString().slice(0, 10);
+ const handleSave = (data: CategoryWithDates) => {
+  const today = new Date().toISOString().slice(0, 10);
 
-    if (mode === "add") {
-      setCategories(prev => [
-        ...prev,
-        {
-          ...data,
-          created_at: today,
-          updated_at: today,
-          created_by: loggedInUser,
-          updated_by: loggedInUser,
-        },
-      ]);
-    } else {
-      setCategories(prev =>
-        prev.map(c =>
-          c.id === data.id
-            ? {
-                ...c,
-                ...data,
-                updated_at: today,
-                updated_by: loggedInUser,
-              }
-            : c
-        )
-      );
+  // 🚨 DUPLICATE CHECK (ADD MODE ONLY)
+  if (mode === "add") {
+    const exists = categories.some(
+      c =>
+        c.name.trim().toLowerCase() === data.name.trim().toLowerCase() ||
+        c.code.trim().toLowerCase() === data.code.trim().toLowerCase()
+    );
+
+    if (exists) {
+      setDuplicateError(true);
+return;
+
     }
 
-    setMode("list");
-  };
+    setCategories(prev => [
+      ...prev,
+      {
+        ...data,
+        created_at: today,
+        updated_at: today,
+        created_by: loggedInUser,
+        updated_by: loggedInUser,
+      },
+    ]);
+  } else {
+    setCategories(prev =>
+      prev.map(c =>
+        c.id === data.id
+          ? {
+              ...c,
+              ...data,
+              updated_at: today,
+              updated_by: loggedInUser,
+            }
+          : c
+      )
+    );
+  }
+  setDuplicateError(false);
+  setMode("list");
+};
+
+    
 
   const handleDelete = (id: number) => {
     if (!window.confirm("Are you sure you want to delete this category?")) return;
@@ -150,7 +167,8 @@ export default function CategoryManagementPage() {
 
   const filtered = [...categories]
   .filter(c =>
-    c.code.toLowerCase().includes(search.toLowerCase())
+    c.code.toLowerCase().includes(search.toLowerCase()) ||
+    c.name.toLowerCase().includes(search.toLowerCase())
   )
   .sort((a, b) =>
     new Date(b.updated_at ?? "").getTime() -
@@ -158,9 +176,11 @@ export default function CategoryManagementPage() {
   );
 
 
+
   /* ================= UI ================= */
 
   return (
+    
     <div className="category-container">
       {/* ================= LIST ================= */}
       {mode === "list" && (
@@ -177,12 +197,13 @@ export default function CategoryManagementPage() {
                 }}
               />
               <input
-                className="category-search"
-                placeholder="Search by Category Code"
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                style={{ paddingLeft: "36px", width: "260px" }}
-              />
+  className="category-search"
+  placeholder="Search by Category Code or Name"
+  value={search}
+  onChange={e => setSearch(e.target.value)}
+  style={{ paddingLeft: "36px", width: "260px" }}
+/>
+
             </div>
 
             {/* ✅ Button order fixed */}
@@ -190,14 +211,16 @@ export default function CategoryManagementPage() {
               <button
                 className="primary"
                 onClick={() => {
-                  setSelected({
-                    id: Date.now(),
-                    name: "",
-                    code: generateNextCode(categories),
-                    description: "",
-                  });
-                  setMode("add");
-                }}
+  setSelected({
+    id: Date.now(),
+    name: "",
+    code: generateNextCode(categories),
+    description: "",
+  });
+  setDuplicateError(false); // ✅ RESET HERE
+  setMode("add");
+}}
+
               >
                 + Add Category
               </button>
@@ -332,14 +355,21 @@ export default function CategoryManagementPage() {
       {/* ================= FORM ================= */}
       {(mode === "add" || mode === "edit" || mode === "view") && (
         <CategoryForm
-          mode={mode}
-          data={selected}
-          onCancel={() => setMode("list")}
-          onSave={handleSave}
-        />
+  mode={mode}
+  data={selected}
+  onCancel={() => setMode("list")}
+  onSave={handleSave}
+  duplicateError={duplicateError}
+  clearDuplicateError={() => setDuplicateError(false)}
+/>
+
+
       )}
     </div>
+    
   );
+  
+
 }
 
 /* ================= FORM ================= */
@@ -349,12 +379,18 @@ function CategoryForm({
   data,
   onCancel,
   onSave,
+  duplicateError,
 }: {
+
   mode: Mode;
   data: CategoryWithDates | null;
   onCancel: () => void;
   onSave: (c: CategoryWithDates) => void;
+  duplicateError: boolean;
+
 }) {
+
+
   const [form, setForm] = useState<CategoryWithDates>(
     data ?? { id: Number(new Date()), name: "", code: "", description: "" }
   );
@@ -378,8 +414,21 @@ const [showError, setShowError] = useState(false);
         <input
           disabled={readOnly}
           value={form.name}
-          onChange={e => setForm({ ...form, name: e.target.value })}
+          onChange={e => {
+  setForm({ ...form, name: e.target.value });
+  clearDuplicateError(); // ✅ clears warning correctly
+}}
+
+
+
         />
+        {mode === "add" && duplicateError && form.name.trim() !== "" && (
+  <p style={{ color: "red", marginTop: "6px" }}>
+    This category already exists
+  </p>
+)}
+
+
 
         <label>Category Code *</label>
         <input disabled value={form.code} />
