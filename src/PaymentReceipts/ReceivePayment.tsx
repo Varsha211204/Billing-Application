@@ -25,6 +25,9 @@ const ReceivePayment = () => {
     notes: '',
   });
 
+  const [isLoading, setIsLoading] = useState(false);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
+
   useEffect(() => {
     // Load all invoices for the searchable dropdown
     const invoices = getInvoices();
@@ -140,35 +143,56 @@ const ReceivePayment = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (validate()) {
-      const amount = parseFloat(formData.paymentAmount);
+      setIsLoading(true);
+      setPaymentError(null);
 
-      // Generate receipt number and save receipt
-      const receiptNumber = generateReceiptNumber();
-      const newReceipt = {
-        id: Date.now().toString(),
-        receiptNumber: receiptNumber,
-        invoiceNumber: formData.invoice,
-        customer: formData.customer,
-        amount: amount,
-        date: formData.paymentDate,
-        paymentMethod: formData.paymentMethod,
-        referenceNumber: formData.referenceNumber || undefined,
-        notes: formData.notes || undefined,
-        created_by: localStorage.getItem('billing_app_username') || 'Admin',
-        created_at: new Date().toISOString().slice(0, 10),
-      };
+      // Simulate API call to backend
+      try {
+        await new Promise((resolve, reject) => {
+          setTimeout(() => {
+            // 20% chance of failure for demonstration
+            if (Math.random() < 0.2) {
+              reject(new Error('Payment gateway timeout. Please try again later.'));
+            } else {
+              resolve(true);
+            }
+          }, 2000);
+        });
 
-      saveReceipt(newReceipt);
+        const amount = parseFloat(formData.paymentAmount);
 
-      // Update invoice payment status
-      updateInvoicePayment(formData.invoice, amount);
+        // Generate receipt number and save receipt
+        const receiptNumber = generateReceiptNumber();
+        const newReceipt = {
+          id: Date.now().toString(),
+          receiptNumber: receiptNumber,
+          invoiceNumber: formData.invoice,
+          customer: formData.customer,
+          amount: amount,
+          date: formData.paymentDate,
+          paymentMethod: formData.paymentMethod,
+          referenceNumber: formData.referenceNumber || undefined,
+          notes: formData.notes || undefined,
+          created_by: localStorage.getItem('billing_app_username') || 'Admin',
+          created_at: new Date().toISOString().slice(0, 10),
+        };
 
-      alert('Payment received successfully!');
-      navigate(`/payments/receipts/${newReceipt.id}`);
+        saveReceipt(newReceipt);
+
+        // Update invoice payment status
+        updateInvoicePayment(formData.invoice, amount);
+
+        alert('Payment received successfully!');
+        navigate(`/payments/receipts/${newReceipt.id}`);
+      } catch (err: any) {
+        setPaymentError(err.message || 'An unexpected error occurred during payment.');
+      } finally {
+        setIsLoading(false);
+      }
     }
   };
 
@@ -182,10 +206,29 @@ const ReceivePayment = () => {
             className="primary-btn"
             onClick={() => navigate('/payments/receipts')}
             style={{ padding: '8px 16px', fontSize: '0.85rem', width: 'auto' }}
+            disabled={isLoading}
           >
             View All Receipts
           </button>
         </div>
+
+        {paymentError && (
+          <div style={{
+            padding: '12px 16px',
+            backgroundColor: '#FEF2F2',
+            border: '1px solid #FCA5A5',
+            borderRadius: '8px',
+            color: '#B91C1C',
+            marginBottom: '1.5rem',
+            fontSize: '0.9rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px'
+          }}>
+            <svg style={{ width: '20px', height: '20px' }} fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            <span>{paymentError}</span>
+          </div>
+        )}
 
         <div className="form-group">
           <label className="form-label"><span>Invoice Number <span className="required">*</span></span></label>
@@ -357,11 +400,20 @@ const ReceivePayment = () => {
             type="button"
             className="secondary-btn"
             onClick={() => navigate('/payments/receipts')}
+            disabled={isLoading}
           >
             Cancel
           </button>
-          <button type="submit" className="primary-btn">
-            Save Payment
+          <button type="submit" className="primary-btn" disabled={isLoading} style={{ position: 'relative' }}>
+            {isLoading ? (
+              <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <svg className="animate-spin" style={{ width: '18px', height: '18px' }} viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                Processing...
+              </span>
+            ) : 'Pay'}
           </button>
         </div>
       </div>

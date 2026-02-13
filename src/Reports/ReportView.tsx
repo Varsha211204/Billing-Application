@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import './Reports.css';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -37,12 +37,15 @@ const ReportView = () => {
 
   const defaultDates = getDefaultDates();
 
+  const [searchParams] = useSearchParams();
+  const isHtmlView = window.location.pathname.endsWith('/html');
+
   const [filters, setFilters] = useState({
-    fromDate: defaultDates.fromDate,
-    toDate: defaultDates.toDate,
-    customer: '',
-    invoiceStatus: 'all',
-    paymentMethod: '',
+    fromDate: searchParams.get('fromDate') || defaultDates.fromDate,
+    toDate: searchParams.get('toDate') || defaultDates.toDate,
+    customer: searchParams.get('customer') || '',
+    invoiceStatus: searchParams.get('invoiceStatus') || 'all',
+    paymentMethod: searchParams.get('paymentMethod') || '',
   });
 
   const [reportData, setReportData] = useState<ReportData[]>([]);
@@ -222,8 +225,27 @@ const ReportView = () => {
     generateReport();
   };
 
+  // Auto-generate if in HTML view
+  useEffect(() => {
+    if (isHtmlView && !hasGenerated) {
+      setHasGenerated(true);
+      generateReport();
+    }
+  }, [isHtmlView, hasGenerated, generateReport]);
+
   const handlePrint = () => {
     window.print();
+  };
+
+  const handleViewHtml = () => {
+    const params = new URLSearchParams({
+      fromDate: filters.fromDate,
+      toDate: filters.toDate,
+      customer: filters.customer,
+      invoiceStatus: filters.invoiceStatus,
+      paymentMethod: filters.paymentMethod,
+    });
+    window.open(`/reports/${reportId}/html?${params.toString()}`, '_blank');
   };
 
   const handleExportPDF = async () => {
@@ -360,58 +382,70 @@ const ReportView = () => {
 
   return (
     <div className="reports-container">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
-        <div>
-          <h2 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            {reportTitles[reportId || ''] || 'Report'}
-          </h2>
-          <p className="muted">Generate and export your business insights</p>
+      {!isHtmlView && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
+          <div>
+            <h2 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              {reportTitles[reportId || ''] || 'Report'}
+            </h2>
+            <p className="muted">Generate and export your business insights</p>
+          </div>
+          <button className="secondary-btn" onClick={() => navigate('/reports')}>
+            Back to Reports
+          </button>
         </div>
-        <button className="secondary-btn" onClick={() => navigate('/reports')}>
-          Back to Reports
-        </button>
-      </div>
+      )}
 
-      <div className="filter-section panel">
-        <h3 style={{ marginBottom: '1.5rem', fontSize: '1.1rem', fontWeight: 700 }}>Report Filters</h3>
-        <div className="filter-row">
-          <div className="form-group">
-            <label className="form-label"><span>From Date <span className="required">*</span></span></label>
-            <input type="date" name="fromDate" value={filters.fromDate} onChange={handleFilterChange} className="form-input" />
+      {isHtmlView && (
+        <div className="no-print" style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '2rem', padding: '10px', backgroundColor: '#f1f5f9', borderRadius: '8px' }}>
+          <button className="primary-btn" onClick={handlePrint} style={{ backgroundColor: '#1B5E20', color: 'white', padding: '10px 30px', fontWeight: 'bold' }}>
+            PRINT REPORT
+          </button>
+        </div>
+      )}
+
+      {!isHtmlView && (
+        <div className="filter-section panel">
+          <h3 style={{ marginBottom: '1.5rem', fontSize: '1.1rem', fontWeight: 700 }}>Report Filters</h3>
+          <div className="filter-row">
+            <div className="form-group">
+              <label className="form-label"><span>From Date <span className="required">*</span></span></label>
+              <input type="date" name="fromDate" value={filters.fromDate} onChange={handleFilterChange} className="form-input" />
+            </div>
+            <div className="form-group">
+              <label className="form-label"><span>To Date <span className="required">*</span></span></label>
+              <input type="date" name="toDate" value={filters.toDate} onChange={handleFilterChange} className="form-input" />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Customer</label>
+              <input type="text" name="customer" value={filters.customer} onChange={handleFilterChange} className="form-input" placeholder="Filter by customer name" />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Invoice Status</label>
+              <select name="invoiceStatus" value={filters.invoiceStatus} onChange={handleFilterChange} className="form-select">
+                <option value="all">All</option>
+                <option value="paid">Paid</option>
+                <option value="pending">Pending</option>
+              </select>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Payment Method</label>
+              <select name="paymentMethod" value={filters.paymentMethod} onChange={handleFilterChange} className="form-select">
+                <option value="">All Methods</option>
+                <option value="Cash">Cash</option>
+                <option value="Bank Transfer">Bank Transfer</option>
+                <option value="Cheque">Cheque</option>
+                <option value="Credit Card">Credit Card</option>
+                <option value="Debit Card">Debit Card</option>
+                <option value="Online Payment">Online Payment</option>
+              </select>
+            </div>
           </div>
-          <div className="form-group">
-            <label className="form-label"><span>To Date <span className="required">*</span></span></label>
-            <input type="date" name="toDate" value={filters.toDate} onChange={handleFilterChange} className="form-input" />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Customer</label>
-            <input type="text" name="customer" value={filters.customer} onChange={handleFilterChange} className="form-input" placeholder="Filter by customer name" />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Invoice Status</label>
-            <select name="invoiceStatus" value={filters.invoiceStatus} onChange={handleFilterChange} className="form-select">
-              <option value="all">All</option>
-              <option value="paid">Paid</option>
-              <option value="pending">Pending</option>
-            </select>
-          </div>
-          <div className="form-group">
-            <label className="form-label">Payment Method</label>
-            <select name="paymentMethod" value={filters.paymentMethod} onChange={handleFilterChange} className="form-select">
-              <option value="">All Methods</option>
-              <option value="Cash">Cash</option>
-              <option value="Bank Transfer">Bank Transfer</option>
-              <option value="Cheque">Cheque</option>
-              <option value="Credit Card">Credit Card</option>
-              <option value="Debit Card">Debit Card</option>
-              <option value="Online Payment">Online Payment</option>
-            </select>
+          <div className="filter-actions">
+            <button className="primary-btn" onClick={handleGenerateReport}>Generate Report</button>
           </div>
         </div>
-        <div className="filter-actions">
-          <button className="primary-btn" onClick={handleGenerateReport}>Generate Report</button>
-        </div>
-      </div>
+      )}
 
       {loading ? (
         <div className="panel">
@@ -419,7 +453,7 @@ const ReportView = () => {
         </div>
       ) : hasGenerated && reportData.length > 0 ? (
         <div id="report-export-container" style={{ padding: '20px', backgroundColor: '#f8fcf9' }}>
-          {chartsLoaded && rechartsAvailable && ChartComponents && (() => {
+          {!isHtmlView && chartsLoaded && rechartsAvailable && ChartComponents && (() => {
             const C = ChartComponents;
             return (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(500px, 1fr))', gap: '1.5rem', marginBottom: '1.5rem' }}>
@@ -503,14 +537,16 @@ const ReportView = () => {
           })()}
 
           <div className="panel" style={{ padding: '32px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
-              <h3 style={{ color: 'var(--text)', fontSize: '1.25rem', fontWeight: 700 }}>Report Output</h3>
-              <div style={{ display: 'flex', gap: '0.75rem' }} data-html2canvas-ignore="true">
-                <button className="primary-btn" onClick={handlePrint}>Print</button>
-                <button className="primary-btn" onClick={handleExportPDF}>Export PDF</button>
-                <button className="primary-btn" onClick={handleExportExcel}>Export Excel</button>
+            {!isHtmlView && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
+                <h3 style={{ color: 'var(--text)', fontSize: '1.25rem', fontWeight: 700 }}>Report Output</h3>
+                <div style={{ display: 'flex', gap: '0.75rem' }} data-html2canvas-ignore="true">
+                  <button className="primary-btn" onClick={handleViewHtml}>View HTML</button>
+                  <button className="primary-btn" onClick={handleExportPDF}>Export PDF</button>
+                  <button className="primary-btn" onClick={handleExportExcel}>Export Excel</button>
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="print-header" style={{ marginBottom: '1.5rem', paddingBottom: '1rem', borderBottom: '2px solid #ddd' }}>
               <div style={{ textAlign: 'center', marginBottom: '0.5rem' }}>
@@ -591,6 +627,14 @@ const ReportView = () => {
           </div>
         </div>
       )}
+      <style>{`
+        @media print {
+          .no-print { display: none !important; }
+          .reports-container { max-width: 100% !important; margin: 0 !important; }
+          tfoot { display: table-row-group !important; }
+          tfoot tr { page-break-inside: avoid; }
+        }
+      `}</style>
     </div>
   );
 };

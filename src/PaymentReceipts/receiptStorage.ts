@@ -10,6 +10,10 @@ export type Receipt = {
   paymentMethod: string;
   referenceNumber?: string;
   notes?: string;
+  created_by?: string;
+  created_at?: string;
+  updated_by?: string;
+  updated_at?: string;
 };
 
 const STORAGE_KEY = 'billing_app_receipts';

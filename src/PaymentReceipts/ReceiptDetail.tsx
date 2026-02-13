@@ -1,8 +1,8 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { getReceipts } from './receiptStorage';
+import { getInvoiceByNumber } from './invoiceStorage';
 import { useDashboard } from '../DashboardPage/DashboardContext';
 import './PaymentReceipts.css';
-
 
 const ReceiptDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -33,14 +33,26 @@ const ReceiptDetail = () => {
   // Use the found receipt data
   const receipt = receiptData;
 
-  // Calculate invoice information
-  const invoiceInfo = {
+  // Fetch actual invoice data
+  const invoice = getInvoiceByNumber(receipt.invoiceNumber);
+
+  // Fallback if invoice not found
+  const invoiceInfo = invoice ? {
+    invoiceNumber: invoice.invoiceNumber,
+    invoiceDate: invoice.date,
+    dueDate: invoice.dueDate,
+    totalAmount: invoice.totalAmount,
+    paidAmount: invoice.paidAmount,
+    outstandingBalance: invoice.balanceAmount,
+    items: invoice.items || []
+  } : {
     invoiceNumber: receipt.invoiceNumber,
-    invoiceDate: new Date(receipt.date).toISOString().split('T')[0], // Use receipt date as invoice date
-    dueDate: new Date(new Date(receipt.date).getTime() + 15 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], // 15 days from receipt date
-    totalAmount: receipt.amount, // Assume total equals receipt amount for now
+    invoiceDate: new Date(receipt.date).toISOString().split('T')[0],
+    dueDate: new Date(new Date(receipt.date).getTime() + 15 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+    totalAmount: receipt.amount,
     paidAmount: receipt.amount,
-    outstandingBalance: 0, // If receipt exists, assume it's paid
+    outstandingBalance: 0,
+    items: []
   };
 
   // Get customer data from context
@@ -130,9 +142,19 @@ const ReceiptDetail = () => {
                   padding-top: 20px;
               }
               @media print {
+                  @page {
+                      margin: 0.5cm;
+                      size: auto;
+                  }
                   body { background-color: #fff; margin: 0; padding: 0; }
-                  .receipt-container { box-shadow: none; width: 100%; border: none; }
-                  .no-print { display: none; }
+                  .receipt-container { 
+                      box-shadow: none; 
+                      width: 100% !important; 
+                      max-width: 100% !important;
+                      border: none; 
+                      padding: 20px !important;
+                  }
+                  .no-print { display: none !important; }
               }
           </style>
       </head>
@@ -164,6 +186,36 @@ const ReceiptDetail = () => {
                   </div>
               </div>
 
+              ${invoiceInfo.items.length > 0 ? `
+              <div class="info-section">
+                  <h3>Product Information</h3>
+                  <table style="width: 100%; border-collapse: collapse; margin-top: 10px;">
+                      <thead>
+                          <tr style="background-color: #E8F5E9; color: #2E7D32;">
+                              <th style="padding: 10px; text-align: left; border-bottom: 2px solid #2E7D32;">Product</th>
+                              <th style="padding: 10px; text-align: center; border-bottom: 2px solid #2E7D32;">Qty</th>
+                              <th style="padding: 10px; text-align: right; border-bottom: 2px solid #2E7D32;">Price</th>
+                              <th style="padding: 10px; text-align: center; border-bottom: 2px solid #2E7D32;">Tax (%)</th>
+                              <th style="padding: 10px; text-align: right; border-bottom: 2px solid #2E7D32;">Disc.</th>
+                              <th style="padding: 10px; text-align: right; border-bottom: 2px solid #2E7D32;">Total</th>
+                          </tr>
+                      </thead>
+                      <tbody>
+                          ${invoiceInfo.items.map(item => `
+                              <tr>
+                                  <td style="padding: 10px; border-bottom: 1px solid #eee;">${item.description}</td>
+                                  <td style="padding: 10px; text-align: center; border-bottom: 1px solid #eee;">${item.quantity}</td>
+                                  <td style="padding: 10px; text-align: right; border-bottom: 1px solid #eee;">₹${item.unitPrice.toLocaleString()}</td>
+                                  <td style="padding: 10px; text-align: center; border-bottom: 1px solid #eee;">${item.tax}%</td>
+                                  <td style="padding: 10px; text-align: right; border-bottom: 1px solid #eee;">₹${(item.discount || 0).toLocaleString()}</td>
+                                  <td style="padding: 10px; text-align: right; border-bottom: 1px solid #eee;">₹${(item.totalAfterTax || item.totalPrice || 0).toLocaleString()}</td>
+                              </tr>
+                          `).join('')}
+                      </tbody>
+                  </table>
+              </div>
+              ` : ''}
+
               ${receipt.notes ? `
               <div class="info-section">
                   <h3>Notes</h3>
@@ -180,30 +232,13 @@ const ReceiptDetail = () => {
                   <p>This is a computer-generated receipt.</p>
               </div>
           </div>
-          <div style="text-align: center; margin-top: 20px;" class="no-print">
-              <button onclick="window.print()" style="padding: 10px 20px; background-color: #2E7D32; color: white; border: none; border-radius: 4px; cursor: pointer;">Print Receipt</button>
-          </div>
       </body>
       </html>
     `;
   };
 
-  const handlePrint = () => {
-    const receiptHtml = generateReceiptHtml();
-    const printWindow = window.open('', '_blank');
-    if (printWindow) {
-      printWindow.document.write(receiptHtml);
-      printWindow.document.close();
-      // Wait for content to load then trigger print
-      printWindow.onload = () => {
-        printWindow.print();
-        // Optional: printWindow.close(); // Close after printing if desired
-      };
-    }
-  };
 
   const handleSendEmail = () => {
-    // Find customer to get email
     const customer = customers.find(c => c.name === receiptData?.customer);
     const customerEmail = customer?.email;
 
@@ -212,7 +247,6 @@ const ReceiptDetail = () => {
       return;
     }
 
-    // Backend integration placeholder
     const receiptLink = window.location.href;
     console.log(`Integrating with backend to send ${receiptLink} to ${customerEmail}`);
     alert(`Receipt link will be sent to ${customerEmail} after backend integration.`);
@@ -242,9 +276,6 @@ const ReceiptDetail = () => {
             <button className="primary-btn" onClick={handleViewHtml}>
               View HTML
             </button>
-            <button className="primary-btn" onClick={handlePrint}>
-              Print Receipt
-            </button>
           </div>
         </div>
 
@@ -252,60 +283,33 @@ const ReceiptDetail = () => {
           <div>
             <h3 style={{ marginBottom: '1rem', color: '#333' }}>Receipt Information</h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              <div>
-                <strong>Receipt Number:</strong> {receipt.receiptNumber}
-              </div>
-              <div>
-                <strong>Date:</strong> {new Date(receipt.date).toLocaleDateString()}
-              </div>
-              <div>
-                <strong>Amount:</strong> ₹{receipt.amount.toLocaleString()}
-              </div>
-              <div>
-                <strong>Method:</strong> {receipt.paymentMethod}
-              </div>
-              {receipt.referenceNumber && (
-                <div>
-                  <strong>Reference Number:</strong> {receipt.referenceNumber}
-                </div>
-              )}
+              <div><strong>Receipt Number:</strong> {receipt.receiptNumber}</div>
+              <div><strong>Date:</strong> {new Date(receipt.date).toLocaleDateString()}</div>
+              <div><strong>Amount:</strong> ₹{receipt.amount.toLocaleString()}</div>
+              <div><strong>Method:</strong> {receipt.paymentMethod}</div>
+              {receipt.referenceNumber && <div><strong>Reference Number:</strong> {receipt.referenceNumber}</div>}
             </div>
           </div>
 
           <div>
             <h3 style={{ marginBottom: '1rem', color: '#333' }}>Customer Information</h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              <div>
-                <strong>Customer Name:</strong> {receipt.customer}
-              </div>
-              <div>
-                <strong>Email:</strong> {customerEmail}
-              </div>
-              <div>
-                <strong>Address:</strong> {customerAddress}
-              </div>
+              <div><strong>Customer Name:</strong> {receipt.customer}</div>
+              <div><strong>Email:</strong> {customerEmail}</div>
+              <div><strong>Address:</strong> {customerAddress}</div>
             </div>
           </div>
         </div>
 
-        {/* Audit Information */}
         <div style={{ marginBottom: '2rem', padding: '1rem', background: '#f9fafb', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
           <h3 style={{ marginBottom: '0.75rem', color: '#333', fontSize: '1rem' }}>Audit Information</h3>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', fontSize: '14px' }}>
-            <div>
-              <strong>Created By:</strong> {receipt.created_by || 'Unknown'}
-            </div>
-            <div>
-              <strong>Created At:</strong> {receipt.created_at || 'N/A'}
-            </div>
+            <div><strong>Created By:</strong> {receipt.created_by || 'Unknown'}</div>
+            <div><strong>Created At:</strong> {receipt.created_at || 'N/A'}</div>
             {receipt.updated_by && (
               <>
-                <div>
-                  <strong>Updated By:</strong> {receipt.updated_by}
-                </div>
-                <div>
-                  <strong>Updated At:</strong> {receipt.updated_at || 'N/A'}
-                </div>
+                <div><strong>Updated By:</strong> {receipt.updated_by}</div>
+                <div><strong>Updated At:</strong> {receipt.updated_at || 'N/A'}</div>
               </>
             )}
           </div>
@@ -318,42 +322,44 @@ const ReceiptDetail = () => {
           </div>
         )}
 
-        <div>
-          <h3 style={{ marginBottom: '1rem', color: '#333' }}>Linked Invoice</h3>
-          <div className="card" style={{ padding: '1.5rem', backgroundColor: '#f9fafb' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-              <div>
-                <strong>Invoice Number:</strong> {invoiceInfo.invoiceNumber}
-              </div>
-              <div>
-                <strong>Invoice Date:</strong> {new Date(invoiceInfo.invoiceDate).toLocaleDateString()}
-              </div>
-              <div>
-                <strong>Due Date:</strong> {new Date(invoiceInfo.dueDate).toLocaleDateString()}
-              </div>
-              <div>
-                <strong>Total Amount:</strong> ₹{invoiceInfo.totalAmount.toLocaleString()}
-              </div>
-              <div>
-                <strong>Paid Amount:</strong> ₹{invoiceInfo.paidAmount.toLocaleString()}
-              </div>
-              <div>
-                <strong>Outstanding Balance:</strong> ₹{invoiceInfo.outstandingBalance.toLocaleString()}
-              </div>
+        {invoiceInfo.items.length > 0 && (
+          <div style={{ marginTop: '2rem' }}>
+            <h3 style={{ marginBottom: '1rem', color: '#333' }}>Product Information</h3>
+            <div className="table-container">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Product Name</th>
+                    <th style={{ textAlign: 'center' }}>Qty</th>
+                    <th style={{ textAlign: 'right' }}>Actual Price</th>
+                    <th style={{ textAlign: 'center' }}>Tax (%)</th>
+                    <th style={{ textAlign: 'right' }}>Discount</th>
+                    <th style={{ textAlign: 'right' }}>Total Price</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {invoiceInfo.items.map((item, index) => (
+                    <tr key={index}>
+                      <td>{item.description}</td>
+                      <td style={{ textAlign: 'center' }}>{item.quantity}</td>
+                      <td style={{ textAlign: 'right' }}>₹{item.unitPrice.toLocaleString()}</td>
+                      <td style={{ textAlign: 'center' }}>{item.tax}%</td>
+                      <td style={{ textAlign: 'right' }}>₹{(item.discount || 0).toLocaleString()}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 'bold' }}>
+                        ₹{(item.totalAfterTax || item.totalPrice || 0).toLocaleString()}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
-        </div>
+        )}
 
         <div style={{ marginTop: '2.5rem', display: 'flex', justifyContent: 'center' }}>
           <button
             className="primary-btn"
-            style={{
-              padding: '12px 30px',
-              fontSize: '1rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px'
-            }}
+            style={{ padding: '12px 30px', fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '8px' }}
             onClick={handleSendEmail}
           >
             Send through Email

@@ -71,6 +71,9 @@ export default function AppRoutes() {
         <Route path="/profile" element={<Profile />} />
         <Route path="/settings" element={<Settings />} />
       </Route>
+
+      {/* STANDALONE PAGES (NO LAYOUT) */}
+      <Route path="/reports/:reportId/html" element={<ReportView />} />
     </Routes>
   );
 }
