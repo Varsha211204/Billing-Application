@@ -181,14 +181,31 @@ const CreateInvoice = () => {
     ]);
   };
 
-  const handleDeleteItem = (index: number) => {
-    if (items.length === 1) {
-      alert("At least one item is required");
-      return;
-    }
-    const updated = items.filter((_, i) => i !== index);
-    setItems(updated);
-  };
+const handleDeleteItem = (index: number) => {
+  // If only one item exists → reset it instead of deleting
+  if (items.length === 1) {
+    const resetItem: InvoiceItem = {
+      description: "",
+      quantity: 1,
+      unitPrice: 0,
+      discount: parseFloat(header.defaultDiscountRate) || 0,
+      tax: parseFloat(header.defaultTaxRate) || 0,
+      hsnCode: "",
+    };
+
+    setItems([resetItem]);
+
+    // also close dropdown if open
+    setProductDropdownOpen(null);
+    setProductSearches({});
+    return;
+  }
+
+  // If multiple rows → delete normally
+  const updated = items.filter((_, i) => i !== index);
+  setItems(updated);
+};
+
 
   /* ================= CALCULATIONS (Auto-Calculate Totals) ================= */
 
@@ -330,25 +347,25 @@ const CreateInvoice = () => {
         };
       })
     };
-    // ================= REDUCE PRODUCT STOCK =================
-    const storedProducts = JSON.parse(localStorage.getItem("products") || "[]");
+// ================= REDUCE PRODUCT STOCK =================
+const storedProducts = JSON.parse(localStorage.getItem("products") || "[]");
 
-    const updatedProducts = storedProducts.map((product: any) => {
-      const soldItem = items.find(i => i.description === product.name);
+const updatedProducts = storedProducts.map((product: any) => {
+  const soldItem = items.find(i => i.description === product.name);
 
-      if (soldItem) {
-        return {
-          ...product,
-          stockQty: Math.max(0, product.stockQty - soldItem.quantity),
-          updatedAt: new Date().toISOString(),
-          updatedBy: currentUser,
-        };
-      }
+  if (soldItem) {
+    return {
+      ...product,
+      stockQty: Math.max(0, product.stockQty - soldItem.quantity),
+      updatedAt: new Date().toISOString(),
+      updatedBy: currentUser,
+    };
+  }
 
-      return product;
-    });
+  return product;
+});
 
-    localStorage.setItem("products", JSON.stringify(updatedProducts));
+localStorage.setItem("products", JSON.stringify(updatedProducts));
 
     saveInvoice(newInvoice);
 

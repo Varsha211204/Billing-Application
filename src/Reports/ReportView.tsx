@@ -38,7 +38,7 @@ const ReportView = () => {
   const defaultDates = getDefaultDates();
 
   const [searchParams] = useSearchParams();
-  const isHtmlView = window.location.pathname.endsWith('/html');
+  const isHtmlView = false; // We are moving to a document.write approach
 
   const [filters, setFilters] = useState({
     fromDate: searchParams.get('fromDate') || defaultDates.fromDate,
@@ -52,6 +52,7 @@ const ReportView = () => {
   const [loading, setLoading] = useState(false);
   const [chartsLoaded, setChartsLoaded] = useState(false);
   const [hasGenerated, setHasGenerated] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
   // Check if recharts is loaded
   useEffect(() => {
@@ -225,27 +226,173 @@ const ReportView = () => {
     generateReport();
   };
 
-  // Auto-generate if in HTML view
-  useEffect(() => {
-    if (isHtmlView && !hasGenerated) {
-      setHasGenerated(true);
-      generateReport();
-    }
-  }, [isHtmlView, hasGenerated, generateReport]);
+  const generateReportHtml = () => {
+    const totals = calculateTotals();
+    const headers = ['Date', 'Receipt Number', 'Invoice Number', 'Customer Name', 'Amount', 'Balance', 'Payment Method'];
+
+    return `
+      <!DOCTYPE html>
+      <html lang="en">
+      <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <title>${reportTitles[reportId || ''] || 'Report'} - Billing App</title>
+          <style>
+              body {
+                  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                  line-height: 1.6;
+                  color: #333;
+                  max-width: 1100px;
+                  margin: 20px auto;
+                  padding: 20px;
+                  background-color: #f8fafc;
+              }
+              .report-container {
+                  background-color: #fff;
+                  padding: 40px;
+                  border-radius: 8px;
+                  box-shadow: 0 0 20px rgba(0,0,0,0.05);
+              }
+              .header {
+                  border-bottom: 2px solid #1B5E20;
+                  padding-bottom: 20px;
+                  margin-bottom: 30px;
+                  text-align: center;
+              }
+              .header h1 {
+                  color: #1B5E20;
+                  margin: 0;
+                  text-transform: uppercase;
+              }
+              .filter-info {
+                  margin-bottom: 30px;
+                  padding: 15px;
+                  background: #f1f5f9;
+                  border-radius: 6px;
+                  font-size: 0.9em;
+                  color: #475569;
+                  display: flex;
+                  justify-content: center;
+                  gap: 20px;
+              }
+              table {
+                  width: 100%;
+                  border-collapse: collapse;
+                  margin-top: 20px;
+              }
+              th {
+                  background-color: #E8F5E9;
+                  color: #1B5E20;
+                  padding: 12px;
+                  text-align: left;
+                  border-bottom: 2px solid #1B5E20;
+                  font-size: 13px;
+              }
+              td {
+                  padding: 12px;
+                  border-bottom: 1px solid #eee;
+                  font-size: 13px;
+              }
+              .balance-red {
+                  color: #dc2626;
+                  font-weight: 600;
+              }
+              .grand-total {
+                  background-color: #e8f5e9;
+                  font-weight: bold;
+                  font-size: 1.1em;
+              }
+              .footer {
+                  margin-top: 50px;
+                  text-align: right;
+                  font-size: 0.8em;
+                  color: #64748b;
+                  border-top: 1px solid #eee;
+                  padding-top: 20px;
+              }
+              @media print {
+                  body { background-color: #fff; margin: 0; padding: 0; }
+                  .report-container { box-shadow: none; width: 100% !important; max-width: 100% !important; border: none; padding: 0 !important; }
+                  .no-print { display: none !important; }
+                  tr { page-break-inside: avoid; }
+              }
+              .no-print-btn {
+                  padding: 10px 25px;
+                  background-color: #1B5E20;
+                  color: white;
+                  border: none;
+                  border-radius: 4px;
+                  cursor: pointer;
+                  font-weight: bold;
+                  margin-bottom: 20px;
+              }
+          </style>
+      </head>
+      <body>
+          <div style="text-align: center;" class="no-print">
+              <button onclick="window.print()" class="no-print-btn">PRINT REPORT</button>
+          </div>
+          <div class="report-container">
+              <div class="header">
+                  <h1>${reportTitles[reportId || ''] || 'Report'}</h1>
+                  <p>Billing Application Business Insights</p>
+              </div>
+
+              <div class="filter-info">
+                  <span><strong>Date Range:</strong> ${filters.fromDate} to ${filters.toDate}</span>
+                  ${filters.customer ? `<span><strong>Customer:</strong> ${filters.customer}</span>` : ''}
+              </div>
+
+              <table>
+                  <thead>
+                      <tr>
+                          ${headers.map(h => `<th>${h}</th>`).join('')}
+                      </tr>
+                  </thead>
+                  <tbody>
+                      ${reportData.map(row => `
+                          <tr>
+                              <td>${new Date(row.date).toLocaleDateString()}</td>
+                              <td>${row.receiptNumber}</td>
+                              <td>${row.invoiceNumber}</td>
+                              <td>${row.customerName}</td>
+                              <td>₹${row.amount.toLocaleString()}</td>
+                              <td class="balance-red">₹${row.balance.toLocaleString()}</td>
+                              <td>${row.paymentMethod}</td>
+                          </tr>
+                      `).join('')}
+                  </tbody>
+                  <tfoot>
+                      <tr class="grand-total">
+                          <td colspan="4" style="text-align: right;">GRAND TOTALS:</td>
+                          <td style="color: #1B5E20">₹${totals.totalAmount.toLocaleString()}</td>
+                          <td>₹${totals.totalBalance.toLocaleString()}</td>
+                          <td></td>
+                      </tr>
+                  </tfoot>
+              </table>
+
+              <div class="footer">
+                  <p>Generated on ${new Date().toLocaleString()}</p>
+                  <p>This is a computer-reproduced report snapshot.</p>
+              </div>
+          </div>
+      </body>
+      </html>
+    `;
+  };
 
   const handlePrint = () => {
     window.print();
   };
 
   const handleViewHtml = () => {
-    const params = new URLSearchParams({
-      fromDate: filters.fromDate,
-      toDate: filters.toDate,
-      customer: filters.customer,
-      invoiceStatus: filters.invoiceStatus,
-      paymentMethod: filters.paymentMethod,
-    });
-    window.open(`/reports/${reportId}/html?${params.toString()}`, '_blank');
+    const htmlContent = generateReportHtml();
+    const newWindow = window.open('', '_blank');
+    if (newWindow) {
+      newWindow.document.write(htmlContent);
+      newWindow.document.close();
+    }
   };
 
   const handleExportPDF = async () => {
@@ -256,11 +403,27 @@ const ReportView = () => {
     }
 
     try {
+      setIsExporting(true);
+
+      // Scroll to top to ensure full capture
+      window.scrollTo(0, 0);
+
+      // Short delay to allow animations to stop and DOM to settle
+      await new Promise(resolve => setTimeout(resolve, 500));
+
+      // Temporarily set a fixed width for the report for consistent capture
+      const originalStyle = input.style.cssText;
+      input.style.width = '1120px'; // Approx A4 landscape width
+
       const canvas = await html2canvas(input, {
         scale: 2,
         logging: false,
-        useCORS: true
+        useCORS: true,
+        backgroundColor: '#ffffff',
       });
+
+      // Restore original style
+      input.style.cssText = originalStyle;
 
       const imgData = canvas.toDataURL('image/png');
       const pdf = new jsPDF({
@@ -269,14 +432,33 @@ const ReportView = () => {
         format: 'a4'
       });
 
-      const imgWidth = 297;
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = pdf.internal.pageSize.getHeight();
+
+      const imgWidth = pdfWidth;
       const imgHeight = (canvas.height * imgWidth) / canvas.width;
 
-      pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight);
+      let heightLeft = imgHeight;
+      let position = 0;
+
+      // First page
+      pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+      heightLeft -= pdfHeight;
+
+      // Subsequent pages if needed
+      while (heightLeft > 0) {
+        position = heightLeft - imgHeight;
+        pdf.addPage();
+        pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+        heightLeft -= pdfHeight;
+      }
+
       pdf.save(`${reportId || 'report'}.pdf`);
+      setIsExporting(false);
     } catch (error) {
       console.error('Error generating PDF:', error);
       alert('Failed to generate PDF');
+      setIsExporting(false);
     }
   };
 
@@ -381,7 +563,28 @@ const ReportView = () => {
   const COLORS = ['#2E7D32', '#1565C0', '#F9A825', '#6A1B9A', '#C62828', '#00838F', '#EF6C00'];
 
   return (
-    <div className="reports-container">
+    <div className={`reports-container ${isHtmlView ? 'standalone-html' : ''}`}>
+      {isExporting && (
+        <div className="no-print" style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(255, 255, 255, 0.8)',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 9999,
+          backdropFilter: 'blur(4px)'
+        }}>
+          <div style={{ padding: '20px', backgroundColor: 'white', borderRadius: '12px', boxShadow: '0 10px 25px rgba(0,0,0,0.1)', textAlign: 'center' }}>
+            <div style={{ marginBottom: '1rem', fontSize: '1.2rem', fontWeight: 600, color: '#1B5E20' }}>Generating High-Quality PDF...</div>
+            <div style={{ color: '#666' }}>Please wait while we prepare your report.</div>
+          </div>
+        </div>
+      )}
       {!isHtmlView && (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
           <div>
@@ -468,15 +671,15 @@ const ReportView = () => {
                           <C.YAxis />
                           <C.Tooltip formatter={(value: number) => `₹${value.toLocaleString()}`} />
                           <C.Legend />
-                          <C.Line type="monotone" dataKey="amount" stroke={COLORS[0]} strokeWidth={2} name="Sales Amount" />
+                          <C.Line type="monotone" dataKey="amount" stroke={COLORS[0]} strokeWidth={2} name="Sales Amount" isAnimationActive={!isExporting} />
                         </C.LineChart>
                       </C.ResponsiveContainer>
                     </div>
                     <div className="panel">
-                      <h3 style={{ marginBottom: '1.5rem', fontSize: '1.1rem', fontWeight: 700 }}>Payment Method Distribution</h3>
+                      <h3 style={{ marginBottom: '1rem', fontSize: '1.1rem', fontWeight: 700 }}>Payment Method Distribution</h3>
                       <C.ResponsiveContainer width="100%" height={300}>
                         <C.PieChart>
-                          <C.Pie data={paymentMethodData} cx="50%" cy="50%" labelLine={false} label={({ name, percent }: { name: string; percent: number }) => `${name}: ${(percent * 100).toFixed(0)}%`} outerRadius={80} fill="#8884d8" dataKey="value">
+                          <C.Pie data={paymentMethodData} cx="50%" cy="50%" labelLine={false} label={({ name, percent }: { name: string; percent: number }) => `${name}: ${(percent * 100).toFixed(0)}%`} outerRadius={80} fill="#8884d8" dataKey="value" isAnimationActive={!isExporting}>
                             {paymentMethodData.map((_: unknown, index: number) => (
                               <C.Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                             ))}
@@ -498,7 +701,7 @@ const ReportView = () => {
                         <C.YAxis />
                         <C.Tooltip formatter={(value: number) => `₹${value.toLocaleString()}`} />
                         <C.Legend />
-                        <C.Bar dataKey="amount" fill="#1B5E20" name="Total Sales" />
+                        <C.Bar dataKey="amount" fill="#1B5E20" name="Total Sales" isAnimationActive={!isExporting} />
                       </C.BarChart>
                     </C.ResponsiveContainer>
                   </div>
@@ -513,7 +716,7 @@ const ReportView = () => {
                         <C.YAxis />
                         <C.Tooltip formatter={(value: number) => `₹${value.toLocaleString()}`} />
                         <C.Legend />
-                        <C.Bar dataKey="amount" fill={COLORS[0]} name="Sales Amount" />
+                        <C.Bar dataKey="amount" fill={COLORS[0]} name="Sales Amount" isAnimationActive={!isExporting} />
                       </C.BarChart>
                     </C.ResponsiveContainer>
                   </div>
@@ -527,7 +730,7 @@ const ReportView = () => {
                         <C.XAxis dataKey="name" angle={-45} textAnchor="end" height={100} />
                         <C.YAxis />
                         <C.Tooltip formatter={(value: number) => `₹${value.toLocaleString()}`} />
-                        <C.Bar dataKey="value" fill={COLORS[6]} name="Sales Amount" />
+                        <C.Bar dataKey="value" fill={COLORS[6]} name="Sales Amount" isAnimationActive={!isExporting} />
                       </C.BarChart>
                     </C.ResponsiveContainer>
                   </div>

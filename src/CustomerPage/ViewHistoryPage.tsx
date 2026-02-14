@@ -31,7 +31,7 @@ export default function ViewHistory() {
                                 <th>#</th>
                                 <th>Customer ID</th>
                                 <th>Customer</th>
-                                <th>Type</th>
+                                <th>Loan Status</th>
                                 <th>Contact</th>
                                 <th>Actions</th>
                             </tr>
@@ -44,42 +44,58 @@ export default function ViewHistory() {
                                     </td>
                                 </tr>
                             ) : (
-                                deletedCustomers.map((customer, index) => (
-                                    <tr key={customer.id}>
-                                        <td>{index + 1}</td>
-                                        <td className="mono">{customer.customerId}</td>
-                                        <td className="customer-cell">
-                                            <div className="customer-name">{customer.name}</div>
-                                            <div className="customer-subtext">
-                                                {[customer.city, customer.state].filter(Boolean).join(", ") || customer.address || "No address"}
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <span className="pill soft">{customer.customerType}</span>
-                                        </td>
-                                        <td className="contact-cell">
-                                            <span className="contact-row">
-                                                <FiPhone /> {customer.phone}
-                                            </span>
-                                            <span className="contact-row">
-                                                <FiMail /> {customer.email}
-                                            </span>
-                                        </td>
-                                        <td>
-                                            <div className="table-actions">
-                                                {userRole === "Admin" && (
-                                                    <button
-                                                        className="primary-btn"
-                                                        style={{ background: "white", color: "var(--primary)", border: "1px solid var(--primary)", boxShadow: "none" }}
-                                                        onClick={() => handleRestore(customer.id)}
-                                                    >
-                                                        <FiRefreshCcw /> Restore
-                                                    </button>
-                                                )}
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))
+                                deletedCustomers.map((customer, index) => {
+                                    const hasActiveLoan = customer.loans && customer.loans.some(l => l.status === "active");
+                                    const hasPaidLoan = customer.loans && customer.loans.some(l => l.status === "paid");
+
+                                    let loanStatusLabel = "Not Taken";
+                                    let loanStatusClass = "success";
+
+                                    if (hasActiveLoan) {
+                                        loanStatusLabel = "Loan Taken";
+                                        loanStatusClass = "warning";
+                                    } else if (hasPaidLoan) {
+                                        loanStatusLabel = "Loan Recovered";
+                                        loanStatusClass = "success";
+                                    }
+
+                                    return (
+                                        <tr key={customer.id}>
+                                            <td>{index + 1}</td>
+                                            <td className="mono">{customer.customerId}</td>
+                                            <td className="customer-cell">
+                                                <div className="customer-name">{customer.name}</div>
+                                                <div className="customer-subtext">
+                                                    {[customer.city, customer.state].filter(Boolean).join(", ") || customer.address || "No address"}
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <span className={`status-pill ${loanStatusClass}`}>{loanStatusLabel}</span>
+                                            </td>
+                                            <td className="contact-cell">
+                                                <span className="contact-row">
+                                                    <FiPhone /> {customer.phone}
+                                                </span>
+                                                <span className="contact-row">
+                                                    <FiMail /> {customer.email}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <div className="table-actions">
+                                                    {userRole === "Admin" && (
+                                                        <button
+                                                            className="primary-btn"
+                                                            style={{ background: "white", color: "var(--primary)", border: "1px solid var(--primary)", boxShadow: "none" }}
+                                                            onClick={() => handleRestore(customer.id)}
+                                                        >
+                                                            <FiRefreshCcw /> Restore
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    );
+                                })
                             )}
                         </tbody>
                     </table>

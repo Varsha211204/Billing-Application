@@ -11,7 +11,7 @@ import {
 } from "react-icons/fi";
 
 import { useDashboard } from "../DashboardPage/DashboardContext";
-import type { CustomerType } from "../DashboardPage/DashboardContext";
+
 import "./CustomerManagement.css";
 
 type ViewMode = "list" | "add" | "edit" | "view";
@@ -31,7 +31,7 @@ export default function CustomerManagement() {
   const [statusFilter, setStatusFilter] = useState<
     "all" | "pending" | "blocked" | "frequent"
   >("all");
-  const [typeFilter, setTypeFilter] = useState<"all" | CustomerType>("all");
+
   const navigate = useNavigate();
 
   // Form state
@@ -40,7 +40,7 @@ export default function CustomerManagement() {
     lastName: "",
     phone: "",
     alternatePhone: "",
-    customerType: "Individual" as CustomerType,
+
     email: "",
     address: "",
     city: "",
@@ -49,10 +49,7 @@ export default function CustomerManagement() {
     gstTaxId: "",
     panNumber: "",
     creditLimit: 0,
-    // POC
-    pocName: "",
-    pocDesignation: "",
-    pocContact: "",
+
   });
 
   // Get selected customer data
@@ -75,9 +72,7 @@ export default function CustomerManagement() {
       );
     }
 
-    if (typeFilter !== "all") {
-      filtered = filtered.filter((c) => c.customerType === typeFilter);
-    }
+
 
     if (statusFilter === "pending") {
       filtered = filtered.filter((c) => {
@@ -99,7 +94,7 @@ export default function CustomerManagement() {
     }
 
     return filtered;
-  }, [customers, searchQuery, statusFilter, typeFilter]);
+  }, [customers, searchQuery, statusFilter]);
 
   // Calculate pending dues for a customer
   const getPendingDues = (customerId: string) => {
@@ -126,7 +121,7 @@ export default function CustomerManagement() {
       lastName: "",
       phone: "",
       alternatePhone: "",
-      customerType: "Individual",
+
       email: "",
       address: "",
       city: "",
@@ -135,9 +130,7 @@ export default function CustomerManagement() {
       gstTaxId: "",
       panNumber: "",
       creditLimit: 0,
-      pocName: "",
-      pocDesignation: "",
-      pocContact: "",
+
     });
   };
 
@@ -149,20 +142,25 @@ export default function CustomerManagement() {
       name: `${formData.firstName.trim()} ${formData.lastName.trim()}`.trim(),
       phone: formData.phone.trim(),
       alternatePhone: formData.alternatePhone.trim(),
-      customerType: formData.customerType,
+
       email: formData.email.trim(),
       address: formData.address.trim(),
       city: formData.city.trim(),
       state: formData.state.trim(),
       pincode: formData.pincode.trim(),
-      gstTaxId: formData.customerType === "Business" ? formData.gstTaxId.trim().toUpperCase() : undefined,
+      gstTaxId: formData.gstTaxId.trim().toUpperCase(),
       panNumber: formData.panNumber.trim().toUpperCase(),
-      pocName: formData.pocName.trim(),
-      pocDesignation: formData.pocDesignation.trim(),
-      pocContact: formData.pocContact.trim(),
+
     };
 
     if (viewMode === "add") {
+      // Check for duplicate customer by phone
+      const isDuplicate = customers.some(c => c.phone === commonData.phone);
+      if (isDuplicate) {
+        alert("Customer already exists");
+        return;
+      }
+
       const newId = addCustomer({
         ...commonData,
         creditLimit: userRole === "Admin" ? formData.creditLimit : 0,
@@ -201,7 +199,7 @@ export default function CustomerManagement() {
         lastName: lName,
         phone: cust.phone,
         alternatePhone: cust.alternatePhone || "",
-        customerType: cust.customerType,
+
         email: cust.email,
         address: cust.address,
         city: cust.city || "",
@@ -210,9 +208,7 @@ export default function CustomerManagement() {
         gstTaxId: cust.gstTaxId || "",
         panNumber: cust.panNumber || "",
         creditLimit: cust.creditLimit,
-        pocName: cust.pocName || "",
-        pocDesignation: cust.pocDesignation || "",
-        pocContact: cust.pocContact || "",
+
       });
       setViewMode("edit");
     }
@@ -295,18 +291,7 @@ export default function CustomerManagement() {
 
         <section className="panel filter-panel" style={{ marginTop: 0 }}>
           <div className="filter-row" style={{ gridTemplateColumns: '1fr 1fr' }}>
-            <div className="filter-group">
-              <label>Customer type</label>
-              <select
-                value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value as "all" | CustomerType)}
-                style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: '1px solid var(--border)', background: 'white' }}
-              >
-                <option value="all">All Customers</option>
-                <option value="Individual">Individual</option>
-                <option value="Business">Business</option>
-              </select>
-            </div>
+
             <div className="filter-group">
               <label>Status</label>
               <select
@@ -344,7 +329,7 @@ export default function CustomerManagement() {
                   <th>#</th>
                   <th>Customer ID</th>
                   <th>Customer</th>
-                  <th>Type</th>
+
                   <th>Contact</th>
                   <th>Loan Status</th>
                   <th>Total Amount</th>
@@ -395,9 +380,7 @@ export default function CustomerManagement() {
                             {[customer.city, customer.state].filter(Boolean).join(", ") || customer.address || "No address"}
                           </div>
                         </td>
-                        <td>
-                          <span className="pill soft">{customer.customerType}</span>
-                        </td>
+
                         <td className="contact-cell">
                           <span className="contact-row">
                             <FiPhone /> {customer.phone}
@@ -434,7 +417,7 @@ export default function CustomerManagement() {
                                 className="btn-delete"
                                 onClick={() => handleDelete(customer.id)}
                               >
-                                Delete
+                                Reactivate
                               </button>
                             )}
                           </div>
@@ -460,7 +443,7 @@ export default function CustomerManagement() {
             <h3>{viewMode === "add" ? "Add Customer" : "Edit Customer"}</h3>
           </div>
 
-          <form onSubmit={handleSubmit} className="form-grid">
+          <form onSubmit={handleSubmit} className="form-grid" style={{ paddingBottom: '200px' }}>
             {/* Basic Details */}
             <div className="form-section-title">Basic Details</div>
 
@@ -533,24 +516,9 @@ export default function CustomerManagement() {
               </label>
             </div>
 
+
+
             <div className="form-row">
-              <label>
-                <span>Customer Type <span className="required">*</span></span>
-                <select
-                  value={formData.customerType}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      customerType: e.target.value as CustomerType,
-                      gstTaxId: e.target.value === "Individual" ? "" : formData.gstTaxId,
-                    })
-                  }
-                  required
-                >
-                  <option value="Individual">Individual</option>
-                  <option value="Business">Business</option>
-                </select>
-              </label>
               <label>
                 <span>Credit Limit (₹)</span>
                 <input
@@ -600,14 +568,21 @@ export default function CustomerManagement() {
               </label>
               <label>
                 <span>State</span>
-                <input
-                  type="text"
-                  value={formData.state}
-                  onChange={(e) =>
-                    setFormData({ ...formData, state: e.target.value })
-                  }
-                  placeholder="State"
-                />
+                <div style={{ position: 'relative', zIndex: 50 }}>
+                  <CustomDropdown
+                    options={[
+                      "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa", "Gujarat",
+                      "Haryana", "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra",
+                      "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Punjab", "Rajasthan", "Sikkim",
+                      "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal",
+                      "Andaman and Nicobar Islands", "Chandigarh", "Dadra and Nagar Haveli and Daman and Diu",
+                      "Lakshadweep", "Delhi", "Puducherry", "Ladakh", "Jammu and Kashmir"
+                    ]}
+                    value={formData.state}
+                    onChange={(val) => setFormData({ ...formData, state: val })}
+                    placeholder="Select State"
+                  />
+                </div>
               </label>
               <label>
                 <span>Pincode</span>
@@ -640,7 +615,7 @@ export default function CustomerManagement() {
                 />
               </label>
               <label>
-                <span>GST/Tax ID {formData.customerType === "Business" && <span className="required">*</span>}</span>
+                <span>GST/Tax ID</span>
                 <input
                   type="text"
                   value={formData.gstTaxId}
@@ -648,51 +623,12 @@ export default function CustomerManagement() {
                     setFormData({ ...formData, gstTaxId: e.target.value.toUpperCase() })
                   }
                   placeholder="GST123456789"
-                  required={formData.customerType === "Business"}
                 />
               </label>
               <div />
             </div>
 
-            {/* POC Info */}
-            <hr className="form-divider" />
-            <div className="form-section-title">Point of Contact (POC)</div>
 
-            <div className="form-row">
-              <label>
-                <span>POC Name</span>
-                <input
-                  type="text"
-                  value={formData.pocName}
-                  onChange={(e) =>
-                    setFormData({ ...formData, pocName: e.target.value })
-                  }
-                  placeholder="POC Name"
-                />
-              </label>
-              <label>
-                <span>POC Designation</span>
-                <input
-                  type="text"
-                  value={formData.pocDesignation}
-                  onChange={(e) =>
-                    setFormData({ ...formData, pocDesignation: e.target.value })
-                  }
-                  placeholder="Manager, etc."
-                />
-              </label>
-              <label>
-                <span>POC Phone</span>
-                <input
-                  type="tel"
-                  value={formData.pocContact}
-                  onChange={(e) =>
-                    setFormData({ ...formData, pocContact: e.target.value })
-                  }
-                  placeholder="POC Mobile"
-                />
-              </label>
-            </div>
 
             <div className="form-actions display-flex-end">
               <button type="button" className="secondary-btn" onClick={handleBack}>
@@ -712,7 +648,7 @@ export default function CustomerManagement() {
                       customer: {
                         name: `${formData.firstName} ${formData.lastName}`.trim(),
                         phone: formData.phone,
-                        customerType: formData.customerType,
+
                         email: formData.email,
                         address: formData.address,
                         city: formData.city,
@@ -776,17 +712,7 @@ export default function CustomerManagement() {
                   <span className="view-label">Email:</span>
                   <span className="view-value">{customer.email}</span>
                 </div>
-                <div className="view-item">
-                  <span className="view-label">Type:</span>
-                  <span className="view-value">
-                    <span
-                      className={`pill ${customer.customerType === "Business" ? "success" : ""
-                        }`}
-                    >
-                      {customer.customerType}
-                    </span>
-                  </span>
-                </div>
+
                 <div className="view-item full-width">
                   <span className="view-label">Address:</span>
                   <span className="view-value">
@@ -800,29 +726,6 @@ export default function CustomerManagement() {
             </div>
 
             <div className="view-section">
-              <h4>Tax & POC Information</h4>
-              <div className="view-grid">
-                <div className="view-item">
-                  <span className="view-label">PAN Number:</span>
-                  <span className="view-value">{customer.panNumber || "-"}</span>
-                </div>
-                <div className="view-item">
-                  <span className="view-label">GST/Tax ID:</span>
-                  <span className="view-value">{customer.gstTaxId || "-"}</span>
-                </div>
-                <div className="view-item">
-                  <span className="view-label">POC Name:</span>
-                  <span className="view-value">{customer.pocName || "-"}</span>
-                </div>
-                <div className="view-item">
-                  <span className="view-label">POC Designation:</span>
-                  <span className="view-value">{customer.pocDesignation || "-"}</span>
-                </div>
-                <div className="view-item">
-                  <span className="view-label">POC Contact:</span>
-                  <span className="view-value">{customer.pocContact || "-"}</span>
-                </div>
-              </div>
             </div>
 
 
@@ -1055,4 +958,150 @@ export default function CustomerManagement() {
   }
 
   return null;
+}
+
+// Custom Searchable Dropdown Component
+function CustomDropdown({
+  options,
+  value,
+  onChange,
+  placeholder,
+}: {
+  options: string[];
+  value: string;
+  onChange: (val: string) => void;
+  placeholder: string;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+
+  const filteredOptions = options.filter((opt) =>
+    opt.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  return (
+    <div className="custom-dropdown" style={{ position: "relative" }}>
+      <div
+        className="dropdown-trigger"
+        onClick={() => setIsOpen(!isOpen)}
+        style={{
+          padding: "10px 12px",
+          border: "1px solid var(--border)",
+          borderRadius: "10px",
+          background: "white",
+          cursor: "pointer",
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          fontSize: "14px",
+          minHeight: "42px",
+        }}
+      >
+        <span style={{ color: value ? "var(--text)" : "#9ca3af" }}>
+          {value || placeholder}
+        </span>
+        <span
+          style={{
+            transform: isOpen ? "rotate(180deg)" : "rotate(0)",
+            transition: "transform 0.2s",
+            fontSize: "10px",
+          }}
+        >
+          ▼
+        </span>
+      </div>
+
+      {isOpen && (
+        <div
+          className="dropdown-menu"
+          style={{
+            position: "absolute",
+            top: "100%",
+            left: 0,
+            right: 0,
+            background: "white",
+            border: "1px solid var(--border)",
+            borderRadius: "10px",
+            marginTop: "4px",
+            boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1)",
+            zIndex: 1000,
+            maxHeight: "300px",
+            display: "flex",
+            flexDirection: "column",
+          }}
+        >
+          <div style={{ padding: "8px", borderBottom: "1px solid var(--border)" }}>
+            <div style={{ position: "relative" }}>
+              <FiSearch
+                style={{
+                  position: "absolute",
+                  left: "10px",
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  color: "#9ca3af",
+                }}
+              />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search..."
+                style={{
+                  width: "100%",
+                  padding: "8px 8px 8px 32px",
+                  border: "1px solid var(--border)",
+                  borderRadius: "6px",
+                  fontSize: "14px",
+                  outline: "none",
+                }}
+                autoFocus
+                onClick={(e) => e.stopPropagation()}
+              />
+            </div>
+          </div>
+          <div style={{ overflowY: "auto", flex: 1 }}>
+            {filteredOptions.length > 0 ? (
+              filteredOptions.map((opt) => (
+                <div
+                  key={opt}
+                  onClick={() => {
+                    onChange(opt);
+                    setIsOpen(false);
+                    setSearchTerm("");
+                  }}
+                  style={{
+                    padding: "10px 12px",
+                    cursor: "pointer",
+                    fontSize: "14px",
+                    background: value === opt ? "#f3f4f6" : "transparent",
+                    transition: "background 0.2s",
+                  }}
+                  onMouseEnter={(e) =>
+                    (e.currentTarget.style.background = "#f9fafb")
+                  }
+                  onMouseLeave={(e) =>
+                  (e.currentTarget.style.background =
+                    value === opt ? "#f3f4f6" : "transparent")
+                  }
+                >
+                  {opt}
+                </div>
+              ))
+            ) : (
+              <div
+                style={{
+                  padding: "10px 12px",
+                  color: "#9ca3af",
+                  fontSize: "14px",
+                  textAlign: "center",
+                }}
+              >
+                No results found
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }

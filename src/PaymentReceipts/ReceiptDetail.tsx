@@ -159,6 +159,9 @@ const ReceiptDetail = () => {
           </style>
       </head>
       <body>
+          <div style="text-align: center; margin-bottom: 20px;" class="no-print">
+              <button onclick="window.print()" style="padding: 10px 20px; background-color: #2E7D32; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 1rem;">Print Receipt</button>
+          </div>
           <div class="receipt-container">
               <div class="header">
                   <div>

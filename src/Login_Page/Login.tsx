@@ -21,6 +21,8 @@ const Login = () => {
   const [passwordError, setPasswordError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showPasswordRules, setShowPasswordRules] = useState(false);
+  const [showPin, setShowPin] = useState(false);
+
 
   // ---------- Recent login ----------
   const [recentStaff, setRecentStaff] = useState<Staff[]>([]);
@@ -120,7 +122,7 @@ const Login = () => {
     };
 
     updateRecentLogins(staff);
-    navigate("/dashboard");
+    navigate("/dashboard", { replace: true });
   };
 
   // ---------- Recent staff click ----------
@@ -172,7 +174,7 @@ const Login = () => {
     });
 
     setShowPinModal(false);
-    navigate("/dashboard");
+    navigate("/dashboard", { replace: true });
   } else {
     setPinError("Invalid Security PIN");
   }
@@ -252,13 +254,6 @@ const Login = () => {
         <button className="signin-btn" onClick={handleSignIn}>
           Sign In
         </button>
-
-        <p className="signup-text">
-          Are you new?{" "}
-          <Link to="/signup" className="signup-link">
-            Create an Account
-          </Link>
-        </p>
       </div>
       </div>
 
@@ -298,7 +293,7 @@ const Login = () => {
                 <input
                   key={index}
                   id={`pin-${index}`}
-                  type="password"
+                  type={showPin ? "text" : "password"}
                   inputMode="numeric"
                   maxLength={1}
                   className="pin-box"
@@ -314,21 +309,35 @@ const Login = () => {
             </div>
 
             <p
-  style={{
-    marginTop: "12px",
-    color: "#2e7d32",
-    cursor: "pointer",
-    fontSize: "14px",
-    textAlign: "center",
-    fontWeight: 500,
-  }}
-  onClick={() => {
-    setShowPinModal(false);
-    navigate("/forgot-pin");
-  }}
->
-  Forgot PIN?
-</p>
+          style={{
+            marginTop: "12px",
+            color: "#2e7d32",
+            cursor: "pointer",
+            fontSize: "14px",
+            textAlign: "center",
+            fontWeight: 500,
+          }}
+          onClick={() => {
+            setShowPinModal(false);
+            navigate("/forgot-pin");
+          }}
+        >
+          Forgot PIN?
+        </p>
+        <div
+          style={{
+            marginTop: "10px",
+            textAlign: "center",
+            cursor: "pointer",
+            fontSize: "14px",
+            fontWeight: 500,
+            color: "#2e7d32",
+          }}
+          onClick={() => setShowPin(!showPin)}
+        >
+          {showPin ? "🙈" : "👁️"}
+        </div>
+
         {pinError && <p className="error-text">{pinError}</p>}
 
             <div className="pin-btn-row">
@@ -340,16 +349,17 @@ const Login = () => {
               </button>
 
               <button
-                className="signin-btn cancel-btn"
-                onClick={() => {
-                  setShowPinModal(false);
-                  setPin(Array(PIN_LENGTH).fill(""));
-                  setPinError("");
-                }}
-              >
-                Cancel
-              </button>
-            </div>
+              className="signin-btn cancel-btn"
+              onClick={() => {
+                setShowPinModal(false);
+                setPin(Array(PIN_LENGTH).fill(""));
+                setPinError("");
+                setShowPin(false); // ✅ reset
+              }}
+            >
+            Cancel
+          </button>
+          </div>
           </div>
         </div>
       )}

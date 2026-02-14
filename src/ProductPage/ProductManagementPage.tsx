@@ -163,6 +163,8 @@ useEffect(() => {
   const [selected, setSelected] = useState<Product | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [logSearchId, setLogSearchId] = useState("");
+  const [duplicateError, setDuplicateError] = useState(false);
+
 
   const activeProducts = products.filter(p => !p.deletedAt);
   const deletedProducts = [...products]
@@ -197,15 +199,20 @@ useEffect(() => {
 
 
   const filteredPriceHistory = [...priceHistory]
-  .filter(p =>
-    logSearchId ? p.productId.includes(logSearchId) : true
-  )
+  .filter(p => {
+    if (!logSearchId) return true;
+
+    const product = products.find(pr => pr.id === p.productId);
+
+    return (
+      p.productId.toLowerCase().includes(logSearchId.toLowerCase()) ||
+      product?.name.toLowerCase().includes(logSearchId.toLowerCase())
+    );
+  })
   .sort((a, b) => {
-    // 1️⃣ Current prices first
     if (a.end === null && b.end !== null) return -1;
     if (a.end !== null && b.end === null) return 1;
 
-    // 2️⃣ Both current OR both old → latest start first
     return new Date(b.start).getTime() - new Date(a.start).getTime();
   });
 
@@ -213,9 +220,16 @@ useEffect(() => {
 
 
   const filteredChangeLogs = [...changeLogs]
-  .filter(c =>
-    logSearchId ? c.productId.includes(logSearchId) : true
-  )
+  .filter(c => {
+    if (!logSearchId) return true;
+
+    const product = products.find(p => p.id === c.productId);
+
+    return (
+      c.productId.toLowerCase().includes(logSearchId.toLowerCase()) ||
+      product?.name.toLowerCase().includes(logSearchId.toLowerCase())
+    );
+  })
   .sort(
     (a, b) =>
       new Date(b.at).getTime() - new Date(a.at).getTime()
@@ -228,6 +242,19 @@ useEffect(() => {
     if (mode === "add") {
       const newId = `P${String(idCounter.current).padStart(3, "0")}`;
       idCounter.current++;
+    const duplicate = products.find(
+  p =>
+    !p.deletedAt &&
+    p.name.trim().toLowerCase() === data.name.trim().toLowerCase() &&
+    p.categoryId === data.categoryId &&
+    p.sku.trim().toLowerCase() === data.sku.trim().toLowerCase()
+);
+
+      if (duplicate) {
+  setDuplicateError(true);
+  return;
+}
+
 
       const newProduct = {
         ...data,
@@ -336,9 +363,17 @@ const handleRestore = (id: string) => {
             </div>
 
             <div className="pm-btn-group">
-              <button className="primary" onClick={() => setMode("add")}>
-                + Add Product
-              </button>
+              <button
+  className="primary"
+  onClick={() => {
+    setDuplicateError(false);
+    setSelected(null);
+    setMode("add");
+  }}
+>
+  + Add Product
+</button>
+
               <button className="secondary" onClick={() => setMode("deleted")}>
   View History
 </button>
@@ -398,13 +433,16 @@ const handleRestore = (id: string) => {
       )}
 
       {(mode === "add" || mode === "edit" || mode === "view") && (
-        <ProductForm
+       <ProductForm
   mode={mode}
   data={selected}
   onCancel={() => setMode("list")}
   onSave={handleSave}
   categories={categories}
+  duplicateError={duplicateError}
+  clearDuplicateError={() => setDuplicateError(false)}
 />
+
 
       )}
 
@@ -413,13 +451,17 @@ const handleRestore = (id: string) => {
           title="Price History"
           search={logSearchId}
           setSearch={setLogSearchId}
-          headers={["Product ID", "Price", "Start", "End"]}
-          rows={filteredPriceHistory.map(p => [
-            p.productId,
-            `₹${p.price}`,
-            p.start,
-            p.end ?? "Current",
-          ])}
+          headers={["Product ID", "Product Name", "Price", "Start", "End"]}
+          rows={filteredPriceHistory.map(p => {
+  const product = products.find(pr => pr.id === p.productId);
+  return [
+    p.productId,
+    product?.name ?? "-",
+    `₹${p.price}`,
+    p.start,
+    p.end ?? "Current",
+  ];
+})}
           onBack={() => setMode("list")}
         />
       )}
@@ -429,21 +471,41 @@ const handleRestore = (id: string) => {
           title="Change Log"
           search={logSearchId}
           setSearch={setLogSearchId}
-          headers={["Product ID", "Field", "Old", "New", "Date", "By"]}
-          rows={filteredChangeLogs.map(c => [
-            c.productId,
-            c.field,
-            c.oldVal,
-            c.newVal,
-            c.at,
-            c.by,
-          ])}
+          headers={["Product ID", "Product Name", "Field", "Old", "New", "Date", "Changed By"]}
+          rows={filteredChangeLogs.map(c => {
+  const product = products.find(p => p.id === c.productId);
+  return [
+    c.productId,
+    product?.name ?? "-",
+    c.field,
+    c.oldVal,
+    c.newVal,
+    c.at,
+    c.by,
+  ];
+})}
+
           onBack={() => setMode("list")}
         />
       )}
       {mode === "deleted" && (
   <div className="pm-card">
-    <h3>Deleted Products</h3>
+
+    {/* ✅ HEADER + BACK BUTTON (TOP) */}
+    <div
+      style={{
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        marginBottom: "15px",
+      }}
+    >
+      <h3>Deleted Products</h3>
+      <button className="secondary" onClick={() => setMode("list")}>
+        Back
+      </button>
+    </div>
+
 
     <table className="pm-table">
       <thead>
@@ -491,11 +553,7 @@ const handleRestore = (id: string) => {
       </tbody>
     </table>
 
-    <div className="pm-footer">
-      <button className="secondary" onClick={() => setMode("list")}>
-        Back
-      </button>
-    </div>
+   
   </div>
 )}
 
@@ -509,10 +567,17 @@ const handleRestore = (id: string) => {
 function HistoryTable({ title, headers, rows, onBack, search, setSearch }: any) {
   return (
     <div className="pm-card">
-      <h3>{title}</h3>
+      
+      {/* Top Section */}
+      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 20 }}>
+        <h3>{title}</h3>
+        <button className="secondary" onClick={onBack}>
+          Back
+        </button>
+      </div>
 
       <input
-        placeholder="Search by Product ID (ex: P001)"
+        placeholder="Search by Product ID and Name"
         value={search}
         onChange={e => setSearch(e.target.value)}
         style={{ marginBottom: "15px", width: "260px" }}
@@ -536,18 +601,22 @@ function HistoryTable({ title, headers, rows, onBack, search, setSearch }: any) 
           ))}
         </tbody>
       </table>
-
-      <div className="pm-footer">
-        <button className="secondary" onClick={onBack}>Back</button>
-      </div>
     </div>
   );
 }
-
 /* ================= FORM ================= */
 
 
-function ProductForm({ mode, data, onCancel, onSave, categories }: any) {
+function ProductForm({
+  mode,
+  data,
+  onCancel,
+  onSave,
+  categories,
+  duplicateError,
+  clearDuplicateError,
+}: any) {
+
   const [form, setForm] = useState<Product>(
     data ?? {
       id: "",
@@ -600,7 +669,14 @@ function ProductForm({ mode, data, onCancel, onSave, categories }: any) {
       <div className="pm-form-card">
         <h2>{mode.toUpperCase()} PRODUCT</h2>
 
-        <div className="pm-form-grid">
+        <div
+  className="pm-form-grid"
+  style={{
+    display: "grid",
+    gridTemplateColumns: "repeat(3, 1fr)",
+    gap: "20px",
+  }}
+>
   {/* Row 1 */}
   {mode !== "add" && (
   <div>
@@ -615,8 +691,17 @@ function ProductForm({ mode, data, onCancel, onSave, categories }: any) {
     <input
       disabled={readOnly}
       value={form.name}
-      onChange={e => setForm({ ...form, name: e.target.value })}
+      onChange={e => {
+    setForm({ ...form, name: e.target.value });
+    clearDuplicateError();
+      }}
     />
+    {mode === "add" && duplicateError && form.name.trim() !== "" && (
+  <p style={{ color: "red", marginTop: "6px" }}>
+    This product already exists
+  </p>
+)}
+
   </div>
 
   {/* Row 2 */}
@@ -627,7 +712,9 @@ function ProductForm({ mode, data, onCancel, onSave, categories }: any) {
   value={form.categoryId}
   onChange={e => setForm({ ...form, categoryId: e.target.value })}
 >
-  <option value="">Select Category</option>
+  <option value="" disabled>
+  Select Category
+</option>
   {categories.map(c => (
     <option key={c.code} value={c.code}>
       {c.name} ({c.code})
@@ -757,6 +844,31 @@ function ProductForm({ mode, data, onCancel, onSave, categories }: any) {
       rows={3}
     />
   </div>
+  <div
+  className="pm-form-full"
+  style={{
+    background: "#f4f7f9",
+    padding: "15px",
+    borderRadius: "8px",
+    marginTop: "10px"
+  }}
+>
+  <h4>Tax Summary</h4>
+  <p><b>Price:</b> ₹{form.price}</p>
+  <p><b>Stock Quantity:</b> {form.stockQty}</p>
+  <p><b>Tax %:</b> {form.gst}%</p>
+  <p>
+    <b>Calculation:</b> ₹{form.price} × {form.stockQty} = ₹{form.price * form.stockQty}
+  </p>
+  <p>
+    <b>Tax Amount:</b> ₹
+    {((form.price * form.stockQty) * Number(form.gst || 0)) / 100}
+  </p>
+  <hr />
+  <p>
+    <b>Total Taxable Amount:</b> ₹{form.taxableAmount}
+  </p>
+</div>
 
   <div className="pm-form-full">
     <label>Taxable Amount (Auto) *</label>

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { nanoid } from "nanoid/non-secure";
 import type { Loan } from "../types/loan";
 
-export type CustomerType = "Individual" | "Business";
+
 
 export type Invoice = {
   id: string;
@@ -19,7 +19,7 @@ export type Customer = {
   customerId: string; // Auto-generated customer ID
   name: string;
   phone: string;
-  customerType: CustomerType;
+
   email: string;
   address: string;
   city?: string;
@@ -35,9 +35,7 @@ export type Customer = {
   loans: Loan[];
 
   // Point of Contact
-  pocName?: string;
-  pocDesignation?: string;
-  pocContact?: string;
+
   alternatePhone?: string;
 
   // Audit fields
@@ -94,7 +92,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       name: "Kruthika",
       phone: "+91 8973500889",
       alternatePhone: "",
-      customerType: "Individual",
+
       email: "ksk123@gmail.com",
       address: "123 Main Street",
       city: "CityName",
@@ -112,7 +110,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       customerId: "CUST002",
       name: "ABC Business Ltd",
       phone: "+91 9876543211",
-      customerType: "Business",
+
       email: "contact@abcconstruction.com",
       address: "456 Business Park",
       city: "CityName",
@@ -126,9 +124,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       purchaseHistory: [],
       creditRewards: 500,
       loans: [],
-      pocName: "John Doe",
-      pocDesignation: "Manager",
-      pocContact: "+91 9988776655",
+
     },
   ]);
 
