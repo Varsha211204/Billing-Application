@@ -57,19 +57,21 @@ const Login = () => {
   };
 
   return (
-    <div className="login-container">
+  <div className="login-container">
+
+    {/* CENTER WRAPPER */}
+    <div className="login-wrapper">
+
       {/* LEFT LOGIN CARD */}
       <div className="login-card">
         <h1 className="app-title">BILLING APPLICATION</h1>
 
-        
         <label>Email Address <span className="required">*</span></label>
         <div className="input-group">
           <span className="input-icon">✉</span>
           <input
             type="email"
             placeholder="Enter your email address"
-            aria-label="Email address"
             value={email}
             onChange={(e) => {
               setEmail(e.target.value);
@@ -77,17 +79,14 @@ const Login = () => {
             }}
           />
         </div>
-
         {error && <p className="error-text">{error}</p>}
 
         <label>Password <span className="required">*</span></label>
-        
         <div className="input-group">
           <span className="input-icon">🔒</span>
           <input
             type={showPassword ? "text" : "password"}
             placeholder="Enter your password"
-            aria-label="Password"
             value={password}
             onChange={(e) => {
               setPassword(e.target.value);
@@ -106,21 +105,16 @@ const Login = () => {
         {showPasswordRules && (
           <div className="password-rules">
             <p className={passwordRules.firstCapital ? "valid" : "invalid"}>
-              {passwordRules.firstCapital ? "✓" : "✗"} First letter should be
-              capital
+              {passwordRules.firstCapital ? "✓" : "✗"} First letter should be capital
             </p>
-
             <p className={passwordRules.minLength ? "valid" : "invalid"}>
               {passwordRules.minLength ? "✓" : "✗"} Minimum 8 characters
             </p>
-
             <p className={passwordRules.hasNumber ? "valid" : "invalid"}>
               {passwordRules.hasNumber ? "✓" : "✗"} At least one number
             </p>
-
             <p className={passwordRules.hasSpecial ? "valid" : "invalid"}>
-              {passwordRules.hasSpecial ? "✓" : "✗"} At least one special
-              character
+              {passwordRules.hasSpecial ? "✓" : "✗"} At least one special character
             </p>
           </div>
         )}
@@ -148,7 +142,7 @@ const Login = () => {
         </p>
       </div>
 
-      {/* RIGHT SIDE CONTENT — UNTOUCHED */}
+      {/* RIGHT SIDE CONTENT */}
       <div className="welcome-section">
         <h2>WELCOME BACK !</h2>
         <p>Log in to manage billing and invoices efficiently</p>
@@ -157,36 +151,47 @@ const Login = () => {
 
         <div className="recent-logins">
           <div className="login-user">
-            <img src="/images/staff1.jpg" />
+            <img src="/images/staff1.jpg" alt="Staff one" />
             <p>Staff one</p>
           </div>
 
           <div className="login-user">
-            <img src="/images/staff2.jpg" />
+            <img src="/images/staff2.jpg" alt="Staff two" />
             <p>Staff two</p>
           </div>
 
           <div className="login-user">
-            <img src="/images/staff3.jpg" />
+            <img src="/images/staff3.jpg" alt="Staff three" />
             <p>Staff three</p>
           </div>
         </div>
       </div>
 
-      {/* FOOTER — UNTOUCHED */}
-      <div className="login-footer">
-        <div className="footer-center">
-          By signing in, you are agreeing to our{" "}
-          <span className="footer-link">Terms of Use</span> and{" "}
-          <span className="footer-link">Privacy Policy</span>
-        </div>
-
-        <div className="footer-right">
-          Powered by <strong>iRecMan</strong>
-        </div>
-      </div>
     </div>
-  );
+
+    {/* FOOTER */}
+   <div className="login-footer">
+  <div className="footer-text">
+    By signing in, you are agreeing to our{" "}
+    <span className="footer-link">Terms of Use</span> and{" "}
+    <span className="footer-link">Privacy Policy</span>
+  </div>
+
+  <div className="footer-powered">
+  ⚡ by{" "}
+  <a
+    href="https://irecman.com"
+    target="_blank"
+    rel="noopener noreferrer"
+    className="footer-link"
+  >
+    iRecMan
+  </a>
+</div>
+</div>
+  </div>
+);
+
 };
 
 export default Login;
