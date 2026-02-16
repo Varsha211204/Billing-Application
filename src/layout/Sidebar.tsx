@@ -4,6 +4,7 @@ import "./Sidebar.css";
 
 const navItems = [
   { label: "Dashboard", icon: "📊", path: "/dashboard" },
+  { label: "User Management", icon: "👤", path: "/users" },
   { label: "Customer Management", icon: "👥", path: "/customers" },
   { label: "Category Management", icon: "📁", path: "/categories" },
   { label: "Product Management", icon: "📦", path: "/products" },

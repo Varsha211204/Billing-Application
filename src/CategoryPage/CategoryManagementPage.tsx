@@ -278,7 +278,7 @@ return;
                           className="btn-delete"
                           onClick={() => handleDelete(c.id)}
                         >
-                          Delete
+                          Deactivate
                         </button>
                       </div>
                     </td>
@@ -334,16 +334,27 @@ return;
                   <td>{c.updated_at ?? "-"}</td>
                   <td align="right">
                     <button
-                      className="btn-edit"
-                      onClick={() => {
-                        setCategories(prev => [...prev, c]);
-                        setDeletedCategories(prev =>
-                          prev.filter(d => d.id !== c.id)
-                        );
-                      }}
-                    >
-                      Restore
-                    </button>
+  className="btn-edit"
+  onClick={async () => {
+    const confirmed = window.confirm("Reactivate this category?");
+    if (!confirmed) return;
+
+    try {
+      await reactivateCategory(c.id);
+
+      setCategories(prev => [...prev, c]);
+      setDeletedCategories(prev =>
+        prev.filter(d => d.id !== c.id)
+      );
+    } catch (err) {
+      console.error("Failed to reactivate category", err);
+    }
+  }}
+>
+  Reactivate
+</button>
+
+
                   </td>
                 </tr>
               ))}

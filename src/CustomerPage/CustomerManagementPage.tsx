@@ -417,7 +417,7 @@ export default function CustomerManagement() {
                                 className="btn-delete"
                                 onClick={() => handleDelete(customer.id)}
                               >
-                                Reactivate
+                                Deactivate
                               </button>
                             )}
                           </div>
@@ -887,36 +887,82 @@ export default function CustomerManagement() {
                       </tr>
                     </thead>
                     <tbody>
-                      {customer.loans.map((loan) => {
-                        const balance = loan.amount - (loan.recoveredAmount || 0);
-                        return (
-                          <tr key={loan.id}>
-                            <td className="mono" style={{ fontSize: "12px" }}>{loan.id}</td>
-                            <td>{loan.createdAt ? new Date(loan.createdAt).toLocaleDateString("en-IN") : "-"}</td>
-                            <td>₹{loan.amount.toLocaleString("en-IN")}</td>
-                            <td className="text-success">₹{(loan.recoveredAmount || 0).toLocaleString("en-IN")}</td>
-                            <td className="text-danger">₹{balance.toLocaleString("en-IN")}</td>
-                            <td>
-                              <span
-                                className={`pill ${loan.status === "paid" ? "success" : "warning"}`}
-                              >
-                                {loan.status === "paid" ? "Recovered" : "Active"}
-                              </span>
-                            </td>
-                            <td>
-                              {loan.status === "active" && (
-                                <button
-                                  className="secondary-btn small"
-                                  style={{ padding: "4px 8px", fontSize: "12px", height: "auto" }}
-                                  onClick={() => navigate("/loan-recovery", { state: { loanId: loan.id } })}
-                                >
-                                  Recover
-                                </button>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
+                      {(() => {
+                        const events: any[] = [];
+                        customer.loans.forEach((loan) => {
+                          // Disbursement event
+                          events.push({
+                            type: 'disbursement',
+                            date: loan.createdAt || loan.startDate || '',
+                            loan,
+                            id: `${loan.id}-init`,
+                            amount: 0,
+                          });
+
+                          // Individual recovery events
+                          (loan.recoveryHistory || []).forEach((rec) => {
+                            events.push({
+                              type: 'recovery',
+                              date: rec.recoveredAt,
+                              loan,
+                              id: rec.id,
+                              amount: rec.amount,
+                            });
+                          });
+                        });
+
+                        // Sort all events by date
+                        events.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+                        // Track progress per loan to show cumulative state in each row
+                        const progress: Record<string, { total: number; lastRowId: string }> = {};
+                        events.forEach((ev) => {
+                          if (!progress[ev.loan.id]) progress[ev.loan.id] = { total: 0, lastRowId: '' };
+                          progress[ev.loan.id].total += ev.amount;
+                          progress[ev.loan.id].lastRowId = ev.id;
+                        });
+
+                        const runningTotals: Record<string, number> = {};
+
+                        return events.map((event) => {
+                          const loan = event.loan;
+                          const currentRunning = runningTotals[loan.id] || 0;
+                          const newRunning = currentRunning + event.amount;
+                          runningTotals[loan.id] = newRunning;
+
+                          const balance = loan.amount - newRunning;
+                          const isFullyPaid = newRunning >= loan.amount;
+                          const isMostRecent = progress[loan.id].lastRowId === event.id;
+
+                          return (
+                            <tr key={event.id}>
+                              <td className="mono" style={{ fontSize: "12px" }}>{loan.id}</td>
+                              <td>{new Date(event.date).toLocaleDateString("en-IN")}</td>
+                              <td>₹{loan.amount.toLocaleString("en-IN")}</td>
+                              <td className={event.type === 'recovery' ? 'text-success' : ''}>
+                                ₹{newRunning.toLocaleString("en-IN")}
+                              </td>
+                              <td className="text-danger">₹{balance.toLocaleString("en-IN")}</td>
+                              <td>
+                                <span className={`pill ${isFullyPaid ? "success" : "warning"}`}>
+                                  {isFullyPaid ? "Recovered" : "Active"}
+                                </span>
+                              </td>
+                              <td>
+                                {!isFullyPaid && isMostRecent && (
+                                  <button
+                                    className="secondary-btn small"
+                                    style={{ padding: "4px 8px", fontSize: "12px", height: "auto" }}
+                                    onClick={() => navigate("/loan-recovery", { state: { loanId: loan.id } })}
+                                  >
+                                    Recover
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        });
+                      })()}
                     </tbody>
                   </table>
                 </div>

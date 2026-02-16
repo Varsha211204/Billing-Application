@@ -15,6 +15,7 @@ import Profile from "../layout/Profile";
 import Settings from "../layout/Settings";
 
 /* Placeholder pages (create later) */
+import UserManagementPage from "../UserManagement/UserManagementPage";
 import CustomerManagementPage from "../CustomerPage/CustomerManagementPage";
 import CustomerLoanPage from "../CustomerPage/CustomerLoanPage";
 import LoanRecoveryPage from "../CustomerPage/LoanRecoveryPage";
@@ -51,6 +52,7 @@ export default function AppRoutes() {
       {/* APP (WITH HEADER + SIDEBAR) */}
       <Route element={<MainLayout />}>
         <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/users" element={<UserManagementPage />} />
         <Route path="/customers" element={<CustomerManagementPage />} />
         <Route path="/customers/:id/loan" element={<CustomerLoanPage />} />
         <Route path="/loan-recovery" element={<LoanRecoveryPage />} />

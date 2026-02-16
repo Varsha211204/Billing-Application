@@ -95,7 +95,13 @@ export default function LoanRecovery() {
     };
 
     console.log("Loan Recovery Payload:", payload);
-    addRecovery(formData.loanId, Number(formData.amount)); // Update global state
+    addRecovery(formData.loanId, {
+      amount: Number(formData.amount),
+      recoveredAt: formData.recoveredAt || new Date().toISOString().split("T")[0],
+      paymentMethod: formData.paymentMethod || "Cash",
+      txnId: formData.txnId || undefined,
+      remarks: formData.remarks || undefined,
+    }); // Update global state
 
     alert("Loan recovery recorded successfully!");
     navigate(-1);

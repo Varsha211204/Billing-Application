@@ -18,6 +18,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/loan-recovery": "LOAN RECOVERY",
   "/create-loan": "CREATE LOAN",
   "/view-history": "VIEW HISTORY",
+  "/users": "USER MANAGEMENT",
 };
 
 const PAGE_DESCRIPTIONS: Record<string, string> = {
@@ -32,6 +33,7 @@ const PAGE_DESCRIPTIONS: Record<string, string> = {
   "/loan-recovery": "Record recovered loan payments with audit tracking.",
   "/create-loan": "Create and manage loans for your customers.",
   "/view-history": "View and restore previously deleted customer records.",
+  "/users": "Manage system staff and their access levels",
 };
 
 export default function Header() {

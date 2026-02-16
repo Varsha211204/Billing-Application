@@ -13,19 +13,16 @@ import RevenueChart from "./RevenueChart";
 import TopProducts from "./TopProducts";
 import { useDashboard } from "./DashboardContext";
 import { getInvoices } from "../PaymentReceipts/invoiceStorage";
-import { getReceipts } from "../PaymentReceipts/receiptStorage";
 import "./DashboardPage.css";
 
 export default function Dashboard() {
   const { customers, totalRecovered, products } = useDashboard();
   const [invoices, setInvoices] = useState(getInvoices());
-  const [receipts, setReceipts] = useState(getReceipts());
 
   // Listen for invoice and receipt updates
   useEffect(() => {
     const handleUpdate = () => {
       setInvoices(getInvoices());
-      setReceipts(getReceipts());
     };
 
     window.addEventListener('storage', handleUpdate);
@@ -50,6 +47,7 @@ export default function Dashboard() {
   ];
 
   const quickActions = [
+    { title: "User Management", description: "Manage system staff and their access levels", icon: <FiUsers style={{ color: "#6366f1" }} />, to: "/users" },
     { title: "Customer Management", description: "Add or edit customers", icon: <FiUsers style={{ color: "#7c4dff" }} />, to: "/customers" },
     { title: "Category Management", description: "Organize catalog", icon: <FiBox style={{ color: "#ffab40" }} />, to: "/categories" },
     { title: "Product Management", description: "Update pricing & stock", icon: <FiFileText style={{ color: "#90a4ae" }} />, to: "/products" },

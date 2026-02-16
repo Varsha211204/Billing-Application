@@ -10,6 +10,14 @@ import { FiChevronDown, FiTrash } from "react-icons/fi";
 const CreateInvoice = () => {
   const navigate = useNavigate();
   const { customers, products } = useDashboard();
+  /* ================= FILTER ACTIVE PRODUCTS ================= */
+
+// Only keep products that are NOT deleted
+const activeProducts = useMemo(() => {
+return products.filter((p: any) => !p.deletedAt);
+}, [products]);
+
+
   const [step, setStep] = useState(1);
 
   // Searchable Dropdown State
@@ -26,14 +34,16 @@ const CreateInvoice = () => {
     customer: "",
     customerId: "",
     customerEmail: "",
-    createdBy: "Admin",
+    createdBy: localStorage.getItem("userRole") || "Admin",
+
+
 
     issueDate: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split("T")[0],
     dueDate: "",
 
     registrationNumber: "",
     taxType: "",
-    guarantorMobile: "",
+    customerMobile: "",
 
     subtotal: "",
     taxAmount: "",
@@ -67,6 +77,48 @@ const CreateInvoice = () => {
     },
   ]);
 
+  /* ================= PRODUCT SYNC ================= */
+  // If products are deleted in Product Management → reflect here automatically
+  useEffect(() => {
+    // No products available → reset invoice rows
+    if (!activeProducts || activeProducts.length === 0) {
+      setItems([
+        {
+          description: "",
+          quantity: 1,
+          unitPrice: 0,
+          discount: 0,
+          tax: 0,
+          hsnCode: "",
+        },
+      ]);
+      return;
+    }
+
+    // Remove rows whose product was deleted
+    setItems(prev =>
+      prev.map(item => {
+        if (!item.description) return item;
+
+        const exists = activeProducts.some(p => p.name === item.description);
+
+        if (!exists) {
+          // Product deleted → clear row
+          return {
+            description: "",
+            quantity: 1,
+            unitPrice: 0,
+            discount: 0,
+            tax: 0,
+            hsnCode: "",
+          };
+        }
+
+        return item;
+      })
+    );
+  }, [products]);
+
   /* ---------- SEARCH LOGIC ---------- */
   const filteredCustomers = useMemo(() => {
     return customers.filter(c =>
@@ -89,6 +141,11 @@ const CreateInvoice = () => {
   useEffect(() => {
     setHeader(prev => ({ ...prev, invoiceNumber: generateInvoiceNumber() }));
   }, []);
+
+
+
+
+
 
   const [productDropdownOpen, setProductDropdownOpen] = useState<number | null>(null);
   const [productSearches, setProductSearches] = useState<{ [key: number]: string }>({});
@@ -124,7 +181,8 @@ const CreateInvoice = () => {
     if (field === "quantity") {
       const quantity = Number(value);
       const productName = updated[index].description;
-      const product = products.find(p => p.name === productName);
+      const product = activeProducts.find(p => p.name === productName);
+
 
       if (product && typeof product.stockQty === 'number') {
         if (quantity > product.stockQty) {
@@ -162,10 +220,15 @@ const CreateInvoice = () => {
   };
 
   const getFilteredProducts = (index: number) => {
-    const search = (productSearches[index] || "").toLowerCase();
-    if (!search) return products;
-    return products.filter(p => p.name.toLowerCase().includes(search));
-  };
+  const search = (productSearches[index] || "").toLowerCase();
+
+  if (!search) return activeProducts;
+
+  return activeProducts.filter(p =>
+    p.name.toLowerCase().includes(search)
+  );
+};
+
 
   const addItem = () => {
     setItems([
@@ -181,31 +244,14 @@ const CreateInvoice = () => {
     ]);
   };
 
-const handleDeleteItem = (index: number) => {
-  // If only one item exists → reset it instead of deleting
-  if (items.length === 1) {
-    const resetItem: InvoiceItem = {
-      description: "",
-      quantity: 1,
-      unitPrice: 0,
-      discount: parseFloat(header.defaultDiscountRate) || 0,
-      tax: parseFloat(header.defaultTaxRate) || 0,
-      hsnCode: "",
-    };
-
-    setItems([resetItem]);
-
-    // also close dropdown if open
-    setProductDropdownOpen(null);
-    setProductSearches({});
-    return;
-  }
-
-  // If multiple rows → delete normally
-  const updated = items.filter((_, i) => i !== index);
-  setItems(updated);
-};
-
+  const handleDeleteItem = (index: number) => {
+    if (items.length === 1) {
+      alert("At least one item is required");
+      return;
+    }
+    const updated = items.filter((_, i) => i !== index);
+    setItems(updated);
+  };
 
   /* ================= CALCULATIONS (Auto-Calculate Totals) ================= */
 
@@ -269,8 +315,8 @@ const handleDeleteItem = (index: number) => {
       return false;
     }
 
-    if (header.guarantorMobile && header.guarantorMobile.length !== 10) {
-      alert("Guarantor mobile must be exactly 10 digits");
+    if (header.customerMobile && header.customerMobile.length !== 10) {
+      alert("Customer mobile must be exactly 10 digits");
       return false;
     }
 
@@ -300,7 +346,11 @@ const handleDeleteItem = (index: number) => {
       return;
     }
 
-    const currentUser = localStorage.getItem('billing_app_username') || header.createdBy || 'Admin';
+    const currentUser = localStorage.getItem('userRole') || header.createdBy || 'Admin';
+
+
+
+
     const now_date = new Date().toISOString().slice(0, 10);
 
     const newInvoice: Invoice = {
@@ -325,7 +375,7 @@ const handleDeleteItem = (index: number) => {
       notes: header.notes,
       terms: header.terms,
       constructionAddress: header.constructionAddress,
-      guarantorMobile: header.guarantorMobile,
+      customerMobile: header.customerMobile,
       taxType: header.taxType,
       registrationNumber: header.registrationNumber,
       originalInvoiceId: header.originalInvoiceId,
@@ -347,25 +397,25 @@ const handleDeleteItem = (index: number) => {
         };
       })
     };
-// ================= REDUCE PRODUCT STOCK =================
-const storedProducts = JSON.parse(localStorage.getItem("products") || "[]");
+    // ================= REDUCE PRODUCT STOCK =================
+    const storedProducts = JSON.parse(localStorage.getItem("products") || "[]");
 
-const updatedProducts = storedProducts.map((product: any) => {
-  const soldItem = items.find(i => i.description === product.name);
+    const updatedProducts = storedProducts.map((product: any) => {
+      const soldItem = items.find(i => i.description === product.name);
 
-  if (soldItem) {
-    return {
-      ...product,
-      stockQty: Math.max(0, product.stockQty - soldItem.quantity),
-      updatedAt: new Date().toISOString(),
-      updatedBy: currentUser,
-    };
-  }
+      if (soldItem) {
+        return {
+          ...product,
+          stockQty: Math.max(0, product.stockQty - soldItem.quantity),
+          updatedAt: new Date().toISOString(),
+          updatedBy: currentUser,
+        };
+      }
 
-  return product;
-});
+      return product;
+    });
 
-localStorage.setItem("products", JSON.stringify(updatedProducts));
+    localStorage.setItem("products", JSON.stringify(updatedProducts));
 
     saveInvoice(newInvoice);
 
@@ -395,10 +445,7 @@ localStorage.setItem("products", JSON.stringify(updatedProducts));
           <div className={styles.grid}>
 
             {/* ROW 1 */}
-            <div>
-              <label>Invoice ID</label>
-              <input value={header.id} disabled />
-            </div>
+
 
             <div>
               <label>Invoice Number *</label>
@@ -442,11 +489,14 @@ localStorage.setItem("products", JSON.stringify(updatedProducts));
                         key={c.id}
                         className={styles.dropdownOption}
                         onClick={() => {
+                          const cleanPhone = c.phone ? c.phone.replace(/\D/g, "").slice(-10) : "";
+
                           setHeader(prev => ({
                             ...prev,
                             customer: c.name,
                             customerId: c.customerId,
-                            customerEmail: c.email || ""
+                            customerEmail: c.email || "",
+                            customerMobile: cleanPhone
                           }));
                           setIsDropdownOpen(false);
                           setCustomerSearch("");
@@ -476,13 +526,7 @@ localStorage.setItem("products", JSON.stringify(updatedProducts));
 
             <div>
               <label>Created By</label>
-              <select
-                value={header.createdBy}
-                onChange={e => update("createdBy", e.target.value)}
-              >
-                <option>Admin</option>
-                <option>Staff</option>
-              </select>
+              <input value={header.createdBy} disabled />
             </div>
 
             {/* ROW 3 */}
@@ -564,16 +608,14 @@ localStorage.setItem("products", JSON.stringify(updatedProducts));
             </div>
 
             <div>
-              <label>Guarantor Mobile</label>
+              <label>Customer Number</label>
               <div className={styles.mobileRow}>
                 <span className={styles.countryCodeStatic}>+91</span>
                 <input
                   maxLength={10}
                   placeholder="10 digit number"
-                  value={header.guarantorMobile}
-                  onChange={e =>
-                    update("guarantorMobile", e.target.value.replace(/\D/g, ""))
-                  }
+                  value={header.customerMobile}
+                  disabled
                 />
               </div>
             </div>
@@ -706,22 +748,40 @@ localStorage.setItem("products", JSON.stringify(updatedProducts));
             onChange={e => update("terms", e.target.value)}
           />
 
-          <button
-            className={styles.primaryBtn}
-            onClick={() => {
-              if (validateHeader()) {
-                // Apply defaults to items if they are 0
-                setItems(prev => prev.map(i => ({
-                  ...i,
-                  tax: i.tax || parseFloat(header.defaultTaxRate) || 0,
-                  discount: i.discount || parseFloat(header.defaultDiscountRate) || 0
-                })));
-                setStep(2);
-              }
-            }}
-          >
-            Invoice Items
-          </button>
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "20px" }}>
+            <button
+              className={styles.secondaryBtn}
+              onClick={() => navigate(-1)}
+              style={{
+                width: "auto",
+                padding: "11px 26px",
+                background: "#fff",
+                border: "1px solid #d1d5db",
+                borderRadius: "8px",
+                fontWeight: 600,
+                color: "#374151",
+                cursor: "pointer"
+              }}
+            >
+              Back
+            </button>
+            <button
+              className={styles.primaryBtn}
+              onClick={() => {
+                if (validateHeader()) {
+                  // Apply defaults to items if they are 0
+                  setItems(prev => prev.map(i => ({
+                    ...i,
+                    tax: i.tax || parseFloat(header.defaultTaxRate) || 0,
+                    discount: i.discount || parseFloat(header.defaultDiscountRate) || 0
+                  })));
+                  setStep(2);
+                }
+              }}
+            >
+              Invoice Items
+            </button>
+          </div>
         </div>
       )}
 
@@ -828,7 +888,7 @@ localStorage.setItem("products", JSON.stringify(updatedProducts));
                   <td>
                     <input type="number" min={1} value={item.quantity} onChange={e => handleItemChange(i, "quantity", +e.target.value)} />
                     {(() => {
-                      const product = products.find(p => p.name === item.description);
+                      const product = activeProducts.find(p => p.name === item.description);
                       return product && typeof product.stockQty === 'number' ? (
                         <div style={{ fontSize: '11px', color: item.quantity > product.stockQty ? 'red' : '#666', marginTop: '4px' }}>
                           Max: {product.stockQty}

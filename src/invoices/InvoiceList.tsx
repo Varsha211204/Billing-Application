@@ -38,7 +38,8 @@ const InvoiceList = () => {
     const toMatch = toDate ? inv.date <= toDate : true;
 
     const invoiceMatch = invoiceSearch
-      ? inv.invoiceNumber.toLowerCase().includes(invoiceSearch.toLowerCase())
+      ? inv.invoiceNumber.toLowerCase().includes(invoiceSearch.toLowerCase()) ||
+      inv.customerName.toLowerCase().includes(invoiceSearch.toLowerCase())
       : true;
 
     return customerMatch && statusMatch && fromMatch && toMatch && invoiceMatch;
@@ -46,6 +47,23 @@ const InvoiceList = () => {
 
   // Get unique customers for filter
   const customers = Array.from(new Set(invoices.map(inv => inv.customerName)));
+  const canReturnInvoice = (inv: Invoice) => {
+  if (inv.status !== "paid") return false;
+
+  // 30-day deadline check
+  const invoiceDate = new Date(inv.date).getTime();
+  const today = new Date().getTime();
+  const diffDays = (today - invoiceDate) / (1000 * 60 * 60 * 24);
+  if (diffDays > 30) return false;
+
+  // Check if any item still has quantity left
+  if (!inv.items) return false;
+
+  return inv.items.some(
+    (item: any) => (item.returnedQuantity || 0) < item.quantity
+  );
+};
+
 
   return (
     <div className={styles.page}>
@@ -57,7 +75,7 @@ const InvoiceList = () => {
             <FiSearch style={{ position: 'absolute', left: '12px', color: '#6b7280', fontSize: '14px', pointerEvents: 'none' }} />
             <input
               type="text"
-              placeholder="Search Invoice No"
+              placeholder="Search Invoice No or Customer"
               value={invoiceSearch}
               onChange={(e) => setInvoiceSearch(e.target.value)}
               style={{ width: '100%', padding: '10px 12px 10px 36px', borderRadius: '10px', border: '1px solid var(--border)' }}
@@ -166,14 +184,16 @@ const InvoiceList = () => {
                     Receive
                   </button>
                   <button
-                    disabled={inv.status !== "paid" || inv.isReturned}
-                    style={(inv.status !== "paid" || inv.isReturned) ? { opacity: 0.5, cursor: 'not-allowed' } : {}}
-                    onClick={() =>
-                      navigate(`/invoices/${inv.id}/return`)
-                    }
-                  >
-                    Return
-                  </button>
+  disabled={!canReturnInvoice(inv)}
+  style={!canReturnInvoice(inv)
+    ? { opacity: 0.5, cursor: "not-allowed" }
+    : {}
+  }
+  onClick={() => navigate(`/invoices/${inv.id}/return`)}
+>
+  Return
+</button>
+
                 </td>
               </tr>
             ))}

@@ -1,7 +1,12 @@
 import { useParams, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import styles from "./InvoiceReturn.module.css";
-import { markInvoiceAsReturned } from "../PaymentReceipts/invoiceStorage";
+import {
+  getInvoices,
+  recordReturn
+} from "../PaymentReceipts/invoiceStorage";
+
+
 
 /* ================= TYPES ================= */
 
@@ -25,22 +30,52 @@ const InvoiceReturn = () => {
   const [returnedAt, setReturnedAt] = useState(
     new Date().toISOString().split("T")[0]
   );
+  const [allReturned, setAllReturned] = useState(false);
+
 
   /* ================= FETCH INVOICE ITEMS ================= */
   // Later replace with real API:
   // GET /invoices/:invoiceId/items
 
-  useEffect(() => {
-    // MOCK BASED ON YOUR INVOICE DETAILS PAGE
-    setItems([
-      {
-        invoice_item_id: "itm-1",
-        description: "cement",
-        quantity: 1,
-        unit_price: 5000,
-      },
-    ]);
-  }, [invoiceId]);
+ useEffect(() => {
+  if (!invoiceId) return;
+
+  const invoices = getInvoices();
+  const invoice = invoices.find(
+    inv => inv.id === invoiceId || inv.invoiceNumber === invoiceId
+  );
+
+  if (invoice && invoice.items) {
+    const mappedItems = invoice.items
+      .map((item, index) => {
+        const existingReturns =
+          invoice.returns?.filter(
+            r => r.item_description === item.description
+          ) || [];
+
+        const totalReturned = existingReturns.reduce(
+          (sum, r) => sum + r.return_quantity,
+          0
+        );
+
+        const remaining = item.quantity - totalReturned;
+
+        return {
+          invoice_item_id: `itm-${index}`,
+          description: item.description,
+          quantity: remaining,
+          unit_price: item.unitPrice,
+        };
+      })
+      .filter(item => item.quantity > 0);
+
+    setItems(mappedItems);
+
+    // ⭐ KEY LOGIC
+    setAllReturned(mappedItems.length === 0);
+  }
+}, [invoiceId]);
+
 
   const selectedItem = items.find(
     i => i.invoice_item_id === selectedItemId
@@ -54,41 +89,66 @@ const InvoiceReturn = () => {
       ? Number(returnQty) * unitPrice
       : 0;
 
+
+      /* ================= HIDE RETURN IF ALL ITEMS RETURNED ================= */
+
+if (allReturned) {
+  return (
+    <div className={styles.page}>
+      <div className={styles.card}>
+        <h3>All items have already been returned</h3>
+        <button
+          className={styles.primaryBtn}
+          onClick={() => navigate(-1)}
+        >
+          Go Back
+        </button>
+      </div>
+    </div>
+  );
+}
+
   /* ================= SUBMIT ================= */
 
-  const submitReturn = () => {
-    if (!selectedItemId) {
-      alert("Please select an item");
-      return;
-    }
+const submitReturn = () => {
+  if (!selectedItemId) {
+    alert("Please select an item");
+    return;
+  }
 
-    if (!returnQty || Number(returnQty) <= 0) {
-      alert("Enter valid return quantity");
-      return;
-    }
+  if (!returnQty || Number(returnQty) <= 0) {
+    alert("Enter valid return quantity");
+    return;
+  }
 
-    if (Number(returnQty) > maxQty) {
-      alert(`Return quantity cannot exceed ${maxQty}`);
-      return;
-    }
+  if (Number(returnQty) > maxQty) {
+    alert(`Return quantity cannot exceed ${maxQty}`);
+    return;
+  }
 
-    const payload = {
-      invoice_id: invoiceId,
-      invoice_item_id: selectedItemId,
-      return_quantity: Number(returnQty),
-      return_reason: returnReason,
-      returned_at: returnedAt,
-    };
+  if (!returnReason.trim()) {
+    alert("Please provide a return reason");
+    return;
+  }
 
-    console.log("RETURN PAYLOAD", payload);
+  if (!invoiceId) return;
 
-    if (invoiceId) {
-      markInvoiceAsReturned(invoiceId);
-    }
-
-    alert("Return recorded successfully!");
-    navigate(`/invoices/${invoiceId}`);
+  const payload = {
+    invoice_item_id: selectedItemId,
+    return_quantity: Number(returnQty),
+    return_reason: returnReason,
+    returned_at: returnedAt || new Date().toISOString().split("T")[0],
   };
+
+  console.log("RETURN PAYLOAD", payload);
+
+  // ✅ CORRECT FUNCTION
+  recordReturn(invoiceId, payload);
+
+  alert("Return recorded successfully!");
+  navigate(`/invoices/${invoiceId}`);
+};
+
 
   /* ================= UI ================= */
 
@@ -97,11 +157,11 @@ const InvoiceReturn = () => {
       <h2 className={styles.header}>Invoice Return / Credit Note</h2>
 
       <div className={styles.card}>
-        {/* INVOICE ID */}
-        <div className={styles.field}>
+        {/* INVOICE ID HIDDEN */}
+        {/* <div className={styles.field}>
           <label>Invoice ID</label>
           <input value={invoiceId} disabled />
-        </div>
+        </div> */}
 
         {/* SELECT ITEM */}
         <div className={styles.field}>
@@ -147,9 +207,9 @@ const InvoiceReturn = () => {
 
         {/* RETURN REASON */}
         <div className={styles.field}>
-          <label>Return Reason</label>
+          <label>Return Reason *</label>
           <textarea
-            placeholder="Optional reason"
+            placeholder="Enter reason for return"
             value={returnReason}
             onChange={e => setReturnReason(e.target.value)}
           />

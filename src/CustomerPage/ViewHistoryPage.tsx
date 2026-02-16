@@ -88,7 +88,7 @@ export default function ViewHistory() {
                                                             style={{ background: "white", color: "var(--primary)", border: "1px solid var(--primary)", boxShadow: "none" }}
                                                             onClick={() => handleRestore(customer.id)}
                                                         >
-                                                            <FiRefreshCcw /> Restore
+                                                            <FiRefreshCcw /> Reactivate
                                                         </button>
                                                     )}
                                                 </div>

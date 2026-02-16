@@ -33,7 +33,7 @@ export type Invoice = {
     notes?: string;
     terms?: string;
     constructionAddress?: string;
-    guarantorMobile?: string;
+    customerMobile?: string;
     taxType?: string;
     registrationNumber?: string;
     originalInvoiceId?: string;
@@ -43,7 +43,21 @@ export type Invoice = {
     updated_at?: string;
 
     items?: InvoiceItem[];
+returns?: ReturnRecord[];   // 
+isReturned?: boolean;
+   // 
 };
+export type ReturnRecord = {
+  invoice_item_id: string;
+  item_description: string;
+  unit_price: number;
+  return_quantity: number;
+  refund_amount: number;
+  return_reason: string;
+  returned_at: string;
+};
+
+
 
 const STORAGE_KEY = 'billing_app_invoices';
 
@@ -237,4 +251,35 @@ export const markInvoiceAsReturned = (invoiceId: string): boolean => {
         return true;
     }
     return false;
+};
+
+export const recordReturn = (invoiceId: string, payload: any): void => {
+  const invoices = getInvoices();
+  const index = invoices.findIndex(inv => inv.id === invoiceId);
+
+  if (index === -1) return;
+
+  const invoice = invoices[index];
+
+  if (!invoice.returns) {
+    invoice.returns = [];
+  }
+
+  const itemIndex = parseInt(payload.invoice_item_id.replace("itm-", ""));
+  const originalItem = invoice.items?.[itemIndex];
+
+  if (!originalItem) return;
+
+  invoice.returns.push({
+    invoice_item_id: payload.invoice_item_id,
+    item_description: originalItem.description,
+    unit_price: originalItem.unitPrice,
+    return_quantity: payload.return_quantity,
+    refund_amount: payload.return_quantity * originalItem.unitPrice,
+    return_reason: payload.return_reason,
+    returned_at: payload.returned_at,
+  });
+
+  invoices[index] = invoice;
+  saveInvoices(invoices);
 };

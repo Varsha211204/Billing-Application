@@ -421,7 +421,7 @@ const handleRestore = (id: string) => {
                       <div className="pm-actions">
                         <button className="btn-view" onClick={() => { setSelected(p); setMode("view"); }}>View</button>
                         <button className="btn-edit" onClick={() => { setSelected(p); setMode("edit"); }}>Edit</button>
-                        <button className="btn-delete" onClick={() => handleDelete(p.id)}>Delete</button>
+                        <button className="btn-delete" onClick={() => handleDelete(p.id)}>Deactivate</button>
                       </div>
                     </td>
                   </tr>
@@ -542,11 +542,17 @@ const handleRestore = (id: string) => {
 
             <td align="right">
               <button
-                className="btn-restore"
-                onClick={() => handleRestore(p.id)}
-              >
-                Restore
-              </button>
+  className="btn-restore"
+  onClick={() => {
+    const confirmed = window.confirm("Restore this product?");
+    if (!confirmed) return;
+
+    handleRestore(p.id);
+  }}
+>
+  Reactivate
+</button>
+
             </td>
           </tr>
         ))}
@@ -847,27 +853,35 @@ function ProductForm({
   <div
   className="pm-form-full"
   style={{
-    background: "#f4f7f9",
-    padding: "15px",
-    borderRadius: "8px",
-    marginTop: "10px"
+    background: "#f8fafc",
+    padding: "18px",
+    borderRadius: "10px",
+    marginTop: "12px",
   }}
 >
-  <h4>Tax Summary</h4>
-  <p><b>Price:</b> ₹{form.price}</p>
-  <p><b>Stock Quantity:</b> {form.stockQty}</p>
-  <p><b>Tax %:</b> {form.gst}%</p>
-  <p>
-    <b>Calculation:</b> ₹{form.price} × {form.stockQty} = ₹{form.price * form.stockQty}
-  </p>
-  <p>
-    <b>Tax Amount:</b> ₹
-    {((form.price * form.stockQty) * Number(form.gst || 0)) / 100}
-  </p>
-  <hr />
-  <p>
-    <b>Total Taxable Amount:</b> ₹{form.taxableAmount}
-  </p>
+  <h4 style={{ marginBottom: "12px" }}>Tax Summary</h4>
+
+  <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+    <p><b>Price:</b> ₹{form.price}</p>
+    <p><b>Stock Quantity:</b> {form.stockQty}</p>
+    <p><b>Tax %:</b> {form.gst}%</p>
+
+    <p>
+      <b>Calculation:</b> ₹{form.price} × {form.stockQty} = ₹
+      {form.price * form.stockQty}
+    </p>
+
+    <p>
+      <b>Tax Amount:</b> ₹
+      {((form.price * form.stockQty) * Number(form.gst || 0)) / 100}
+    </p>
+
+    <hr style={{ margin: "8px 0" }} />
+
+    <p style={{ fontWeight: 600 }}>
+      <b>Total Taxable Amount:</b> ₹{form.taxableAmount}
+    </p>
+  </div>
 </div>
 
   <div className="pm-form-full">

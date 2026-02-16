@@ -1,10 +1,12 @@
 import { useParams, useNavigate } from "react-router-dom";
 import styles from "./InvoiceDetail.module.css";
-import { getInvoices, type Invoice, type InvoiceItem } from "../PaymentReceipts/invoiceStorage";
+import {
+  getInvoices,
+  type Invoice,
+  type InvoiceItem,
+  type ReturnRecord
+} from "../PaymentReceipts/invoiceStorage";
 import { useEffect, useState } from "react";
-
-// Not using the previous InvoiceStatus type because invoiceStorage uses lowercase
-// type InvoiceStatus = "Pending" | "Paid" | "Cancelled";
 
 const InvoiceDetail = () => {
   const { id } = useParams();
@@ -13,11 +15,10 @@ const InvoiceDetail = () => {
 
   useEffect(() => {
     const invoices = getInvoices();
-    // Try to match by ID or Invoice Number
-    const found = invoices.find(inv => inv.id === id || inv.invoiceNumber === id || inv.invoiceNumber === `INV-00${id}`);
-    if (found) {
-      setInvoiceData(found);
-    }
+    const found = invoices.find(
+      inv => inv.id === id || inv.invoiceNumber === id
+    );
+    if (found) setInvoiceData(found);
   }, [id]);
 
   if (!invoiceData) {
@@ -25,29 +26,42 @@ const InvoiceDetail = () => {
       <div className={styles.page}>
         <div className={styles.card}>
           <h3>Invoice not found</h3>
-          <button onClick={() => navigate("/invoices")}>Back to List</button>
+          <button onClick={() => navigate("/invoices")}>Back</button>
         </div>
       </div>
     );
   }
 
-  // Use stored items or fallback to empty array if old data
-  const items: InvoiceItem[] = invoiceData.items || [];
+  /* =========================================================
+     FIX 1 — CALCULATE REMAINING ITEMS AFTER RETURNS
+     ========================================================= */
 
-  /* ---------------- CALCULATIONS ---------------- */
+  const items: InvoiceItem[] =
+    invoiceData.items?.map((item, index) => {
+      const returnedQty =
+        invoiceData.returns
+          ?.filter(r => r.invoice_item_id === `itm-${index}`)
+          .reduce((sum, r) => sum + r.return_quantity, 0) || 0;
+
+      return {
+        ...item,
+        quantity: item.quantity - returnedQty
+      };
+    }) || [];
+
+  /* =========================================================
+     CALCULATIONS (LIVE AFTER RETURNS)
+     ========================================================= */
 
   const lineTotal = (i: InvoiceItem) => {
-    if (i.totalPrice !== undefined) return i.totalPrice;
     const base = i.quantity * i.unitPrice;
     return base - (base * i.discount) / 100;
   };
 
   const taxAmount = (i: InvoiceItem) => {
-    if (i.taxAmount !== undefined) return i.taxAmount;
     return (lineTotal(i) * i.tax) / 100;
   };
 
-  // Calculate totals from items
   const subtotal = items.reduce((s, i) => s + lineTotal(i), 0);
   const totalTax = items.reduce((s, i) => s + taxAmount(i), 0);
   const totalDiscount = items.reduce(
@@ -55,10 +69,46 @@ const InvoiceDetail = () => {
     0
   );
 
-  // Grand total should technically match invoiceData.totalAmount, but we calculate to be safe/live
   const grandTotal = subtotal + totalTax;
 
-  /* ---------------- ACTIONS ---------------- */
+  /* =========================================================
+     FIX 2 — REMAINING QTY PER RETURN RECORD
+     ========================================================= */
+
+  const getRemainingQty = (ret: ReturnRecord) => {
+    const originalItem = invoiceData.items?.find(
+      (_, index) => `itm-${index}` === ret.invoice_item_id
+    );
+
+    if (!originalItem) return 0;
+
+    const totalReturned =
+      invoiceData.returns
+        ?.filter(r => r.invoice_item_id === ret.invoice_item_id)
+        .reduce((sum, r) => sum + r.return_quantity, 0) || 0;
+
+    return originalItem.quantity - totalReturned;
+  };
+
+  /* =========================================================
+     FIX 3 — CHECK IF ALL ITEMS RETURNED (LOCK RETURN)
+     ========================================================= */
+
+  const allReturned = items.every(i => i.quantity <= 0);
+
+  /* =========================================================
+     STATUS COLOR
+     ========================================================= */
+
+  const getStatusClass = () => {
+    if (invoiceData.status === "paid") return styles.paid;
+    if (invoiceData.status === "partially_paid") return styles.pending;
+    return styles.cancelled;
+  };
+
+  /* =========================================================
+     ACTIONS
+     ========================================================= */
 
   const receivePayment = () => {
     navigate(`/payments/receive/${invoiceData.id}`, {
@@ -69,13 +119,18 @@ const InvoiceDetail = () => {
       }
     });
   };
+
   const cancelInvoice = () => alert("Cancel Invoice (backend later)");
+
+  /* =========================================================
+     UI
+     ========================================================= */
 
   return (
     <div className={styles.page}>
       <h2 className={styles.header}>Invoice Details</h2>
 
-      {/* ================= HEADER ================= */}
+      {/* HEADER */}
       <div className={styles.card}>
         <div className={styles.headerRow}>
           <div>
@@ -83,14 +138,7 @@ const InvoiceDetail = () => {
             <p className={styles.customer}>{invoiceData.customerName}</p>
           </div>
 
-          <span
-            className={`${styles.status} ${invoiceData.status === "paid"
-              ? styles.paid
-              : invoiceData.status === "pending"
-                ? styles.pending
-                : styles.cancelled
-              }`}
-          >
+          <span className={`${styles.status} ${getStatusClass()}`}>
             {invoiceData.status.toUpperCase()}
           </span>
         </div>
@@ -101,7 +149,8 @@ const InvoiceDetail = () => {
         </div>
       </div>
 
-      {/* ================= ITEMS ================= */}
+      {/* ================= INVOICE ITEMS ================= */}
+
       <div className={styles.card}>
         <h3>Invoice Items</h3>
 
@@ -119,31 +168,63 @@ const InvoiceDetail = () => {
               <th>HSN</th>
             </tr>
           </thead>
+
           <tbody>
-            {items.length > 0 ? (
-              items.map((item, i) => (
-                <tr key={i}>
-                  <td>{item.description}</td>
-                  <td>{item.quantity}</td>
-                  <td>₹ {item.unitPrice}</td>
-                  <td>{item.discount}%</td>
-                  <td>{item.tax}%</td>
-                  <td>₹ {taxAmount(item).toFixed(2)}</td>
-                  <td>₹ {lineTotal(item).toFixed(2)}</td>
-                  <td>₹ {(lineTotal(item) + taxAmount(item)).toFixed(2)}</td>
-                  <td>{item.hsnCode}</td>
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td colSpan={9} style={{ textAlign: "center" }}>No items found for this invoice.</td>
+            {items.map((item, i) => (
+              <tr key={i}>
+                <td>{item.description}</td>
+                <td>{item.quantity}</td>
+                <td>₹ {item.unitPrice}</td>
+                <td>{item.discount}%</td>
+                <td>{item.tax}%</td>
+                <td>₹ {taxAmount(item).toFixed(2)}</td>
+                <td>₹ {lineTotal(item).toFixed(2)}</td>
+                <td>₹ {(lineTotal(item) + taxAmount(item)).toFixed(2)}</td>
+                <td>{item.hsnCode}</td>
               </tr>
-            )}
+            ))}
           </tbody>
         </table>
       </div>
 
+      {/* ================= RETURN TABLE ================= */}
+
+      {invoiceData.returns && invoiceData.returns.length > 0 && (
+        <div className={styles.card}>
+          <h3>Return Details / Credit Notes</h3>
+
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Returned Qty</th>
+                <th>Remaining Qty</th>
+                <th>Unit Price</th>
+                <th>Refund Amount</th>
+                <th>Reason</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {invoiceData.returns.map((ret, i) => (
+                <tr key={i}>
+                  <td>{ret.item_description}</td>
+                  <td>{ret.return_quantity}</td>
+                  <td>{getRemainingQty(ret)}</td>
+                  <td>₹ {ret.unit_price}</td>
+                  <td>₹ {ret.refund_amount}</td>
+                  <td>{ret.return_reason}</td>
+                  <td>{ret.returned_at}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
       {/* ================= SUMMARY ================= */}
+
       <div className={styles.card}>
         <h3>Summary</h3>
 
@@ -151,63 +232,49 @@ const InvoiceDetail = () => {
           <div><span>Subtotal</span><span>₹ {subtotal.toFixed(2)}</span></div>
           <div><span>Total Discount</span><span>₹ {totalDiscount.toFixed(2)}</span></div>
           <div><span>Total Tax</span><span>₹ {totalTax.toFixed(2)}</span></div>
+
           <div className={styles.grand}>
             <span>Grand Total</span>
             <span>₹ {grandTotal.toFixed(2)}</span>
           </div>
-          <div className={styles.grand} style={{ marginTop: '10px', fontSize: '16px', color: '#EF4444' }}>
-            <span>Balance Due</span>
-            <span>₹ {invoiceData.balanceAmount.toFixed(2)}</span>
-          </div>
         </div>
       </div>
 
-      {/* Audit Information */}
-      <div style={{ marginBottom: '2rem', padding: '1rem', background: '#f9fafb', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
-        <h3 style={{ marginBottom: '0.75rem', color: '#333', fontSize: '1rem' }}>Audit Information</h3>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', fontSize: '14px' }}>
-          <div>
-            <strong>Created By:</strong> {invoiceData.created_by || 'Unknown'}
-          </div>
-          <div>
-            <strong>Created At:</strong> {invoiceData.created_at || 'N/A'}
-          </div>
-          {invoiceData.updated_by && (
-            <>
-              <div>
-                <strong>Last Updated By:</strong> {invoiceData.updated_by}
-              </div>
-              <div>
-                <strong>Last Updated At:</strong> {invoiceData.updated_at || 'N/A'}
-              </div>
-            </>
-          )}
-        </div>
-      </div>
+      {/* ================= ACTION BUTTONS ================= */}
 
-      {/* ================= ACTIONS ================= */}
       <div className={styles.actions}>
-        <button onClick={() => navigate("/invoices")}>Back</button>
+  <button onClick={() => navigate("/invoices")}>Back</button>
 
-        <div>
-          {(invoiceData.status === "pending" || invoiceData.status === "partially_paid") && (
-            <>
-              <button onClick={receivePayment} className={styles.primary}>
-                Receive Payment
-              </button>
-              <button
-                onClick={() => navigate(`/invoices/${invoiceData.id}/return`)}
-                className={styles.secondary}
-              >
-                Create Return
-              </button>
-              <button onClick={cancelInvoice} className={styles.danger}>
-                Cancel Invoice
-              </button>
-            </>
-          )}
-        </div>
-      </div>
+  <div className={styles.actionRight}>
+    {/* RECEIVE PAYMENT */}
+    <button
+      onClick={receivePayment}
+      className={styles.primary}
+      disabled={invoiceData.balanceAmount === 0}
+    >
+      Receive Payment
+    </button>
+
+    {/* CREATE RETURN */}
+    <button
+      onClick={() => navigate(`/invoices/${invoiceData.id}/return`)}
+      className={styles.secondary}
+      disabled={allReturned}
+    >
+      Create Return
+    </button>
+
+    {/* CANCEL INVOICE */}
+    <button
+      onClick={cancelInvoice}
+      className={styles.danger}
+      disabled={invoiceData.status === "paid"}
+    >
+      Cancel Invoice
+    </button>
+  </div>
+</div>
+
     </div>
   );
 };
