@@ -1,0 +1,39 @@
+name: Notify Slack on GitHub Events
+
+on:
+  push:
+    branches:
+      - '*'
+  create:
+    branches:
+      - '*'
+  delete:
+    branches:
+      - '*'
+
+jobs:
+  notify-slack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Notify Slack
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          if [ "${{ github.event_name }}" == "push" ]; then
+            event_type="Code Push"
+            event_info="Commit: ${GITHUB_SHA::7} by ${GITHUB_ACTOR}\nBranch: ${GITHUB_REF/refs\/heads\//}"
+          elif [ "${{ github.event_name }}" == "create" ]; then
+            event_type="Branch Created"
+            event_info="Branch: ${GITHUB_REF/refs\/heads\//} by ${GITHUB_ACTOR}"
+          elif [ "${{ github.event_name }}" == "delete" ]; then
+            event_type="Branch Deleted"
+            event_info="Branch: ${GITHUB_REF/refs\/heads\//} deleted by ${GITHUB_ACTOR}"
+          else
+            event_type="Unknown Event"
+            event_info="Event details not provided"
+          fi
+
+          # Send message to Slack
+          curl -X POST -H 'Content-type: application/json' --data '{
+            "text": "GitHub Event: '"$event_type"' triggered on repository:: Billing Application Frontend\n'"$event_info"'"
+          }' $SLACK_WEBHOOK_URL
