@@ -96,7 +96,7 @@ const TermsOfUse = () => {
         </section>
 
         <div className="terms-footer">
-          <Link to="/login" className="back-btn">← Back to Login</Link>
+          <Link to="/" className="back-btn">← Back to Login</Link>
         </div>
 
       </div>

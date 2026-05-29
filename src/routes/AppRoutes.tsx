@@ -3,6 +3,8 @@ import MainLayout from "../layout/MainLayout";
 
 /* Auth */
 import Login from "../Login_Page/Login";
+import TermsOfUse from "../Login_Page/TermsOfUse";
+import PrivacyPolicy from "../Login_Page/PrivacyPolicy";
 import Signup from "../Login_Page/Signup";
 import ForgotPassword from "../Login_Page/ForgotPassword";
 import ResetPassword from "../Login_Page/ResetPassword";
@@ -40,13 +42,20 @@ export default function AppRoutes() {
   return (
     <Routes>
       {/* AUTH (NO LAYOUT) */}
-      <Route path="/" element={<Login />} />
-      <Route path="/signup" element={<Signup />} />
-      <Route path="/forgot-password" element={<ForgotPassword />} />
-      <Route path="/reset-password" element={<ResetPassword />} />
-      <Route path="/reset-pin" element={<ResetPin />} />
-      <Route path="/forgot-pin" element={<ForgotPin />} />
-      <Route path="/reset-pin/:token" element={<ResetPin />} />
+     <Route path="/" element={<Login />} />
+<Route path="/login" element={<Login />} />
+<Route path="/signup" element={<Signup />} />
+<Route path="/forgot-password" element={<ForgotPassword />} />
+<Route path="/reset-password" element={<ResetPassword />} />
+<Route path="/reset-pin" element={<ResetPin />} />
+<Route path="/forgot-pin" element={<ForgotPin />} />
+<Route path="/reset-pin/:token" element={<ResetPin />} />
+<Route path="/terms-of-use" element={<TermsOfUse />} />
+<Route path="/privacy-policy" element={<PrivacyPolicy />} />
+
+
+
+
 
 
       {/* APP (WITH HEADER + SIDEBAR) */}
